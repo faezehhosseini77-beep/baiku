@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="صفحه‌ی نمایشی تسویه‌حساب BAIKU" />
+    <title>تسویه‌حساب | BAIKU | バイク</title>
+    <link rel="stylesheet" href="./src/css/output.css" />
+  </head>
+  <body class="overflow-x-hidden font-sans">
+    <!-- هدر و فوتر را src/js/layout.js پر می‌کند (در همه‌ی صفحه‌ها یکسان) -->
+    <header id="site-header"></header>
+
+    <main>
+      <section class="bg-bk-surface relative border-b-2 border-bk-red overflow-hidden">
+        <div class="pattern-wave absolute inset-0 opacity-50" aria-hidden="true"></div>
+        <div class="relative max-w-350 mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-14">
+          <nav aria-label="مسیر صفحه" class="text-xs text-bk-muted mb-4">
+            <a href="./index.html" class="hover:underline hover:decoration-bk-red hover:decoration-2 hover:underline-offset-4 transition">خانه</a>
+            <span class="mx-2">/</span>
+            <span class="text-bk-fg">تسویه‌حساب</span>
+          </nav>
+          <div class="flex items-end justify-between gap-4">
+            <div>
+              <h1 class="font-fa text-3xl sm:text-5xl">تسویه‌حساب</h1>
+              <p class="text-bk-muted text-sm sm:text-base leading-7 sm:leading-8 mt-3 max-w-2xl">اطلاعات ارسال را وارد کنید و خلاصه‌ی سفارش را ببینید. این مرحله فقط یک نمونه‌ی نمایشی است.</p>
+            </div>
+            <span class="jp-text text-6xl sm:text-8xl text-bk-red/25 leading-none select-none" aria-hidden="true">決</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="max-w-350 mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-14">
+        <div id="checkout-empty" class="hidden bk-card p-8 text-center">
+          <p class="font-bold mb-2">سبد خرید شما خالی است</p>
+          <p class="text-sm text-bk-muted mb-5">ابتدا محصولی به سبد اضافه کنید.</p>
+          <a href="./tires.html" class="btn-primary h-11 px-6 text-sm inline-flex">لاستیک‌ها</a>
+          <a href="./oils.html" class="btn-outline h-11 px-6 text-sm inline-flex mr-2">روغن‌ها</a>
+        </div>
+
+        <div id="checkout-content" class="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8 items-start">
+          <div class="lg:col-span-2">
+          <form id="checkout-form" class="bk-card p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 gap-x-4" novalidate>
+            <h2 class="sm:col-span-2 font-bold mb-4 flex items-center gap-x-3"><span class="speed-stripes" aria-hidden="true"></span>اطلاعات ارسال</h2>
+            <div>
+              <label for="f-fullName" class="block text-xs text-bk-muted mb-1.5">نام و نام خانوادگی</label>
+              <input id="f-fullName" name="fullName" type="text" autocomplete="name" class="bk-input" />
+              <p data-error="fullName" class="text-xs text-bk-fg font-bold mt-1 min-h-4" aria-live="polite"></p>
+            </div>
+            <div>
+              <label for="f-mobile" class="block text-xs text-bk-muted mb-1.5">شماره‌ی همراه</label>
+              <input id="f-mobile" name="mobile" type="tel" inputmode="numeric" autocomplete="tel" placeholder="09123456789" class="bk-input" />
+              <p data-error="mobile" class="text-xs text-bk-fg font-bold mt-1 min-h-4" aria-live="polite"></p>
+            </div>
+            <div>
+              <label for="f-city" class="block text-xs text-bk-muted mb-1.5">استان و شهر</label>
+              <input id="f-city" name="city" type="text" autocomplete="address-level2" class="bk-input" />
+              <p data-error="city" class="text-xs text-bk-fg font-bold mt-1 min-h-4" aria-live="polite"></p>
+            </div>
+            <div>
+              <label for="f-postal" class="block text-xs text-bk-muted mb-1.5">کد پستی</label>
+              <input id="f-postal" name="postal" type="text" inputmode="numeric" class="bk-input" />
+              <p data-error="postal" class="text-xs text-bk-fg font-bold mt-1 min-h-4" aria-live="polite"></p>
+            </div>
+            <div class="sm:col-span-2">
+              <label for="f-address" class="block text-xs text-bk-muted mb-1.5">نشانی کامل</label>
+              <textarea id="f-address" name="address" rows="3" autocomplete="street-address" class="bk-input h-auto py-2.5 resize-y"></textarea>
+              <p data-error="address" class="text-xs text-bk-fg font-bold mt-1 min-h-4" aria-live="polite"></p>
+            </div>
+            <div class="sm:col-span-2">
+              <label for="f-note" class="block text-xs text-bk-muted mb-1.5">توضیحات (اختیاری)</label>
+              <textarea id="f-note" name="note" rows="2" class="bk-input h-auto py-2.5 resize-y"></textarea>
+            </div>
+            <p class="sm:col-span-2 text-xs leading-6 text-bk-muted border border-bk-line bg-bk-bg p-3 mt-4">
+              ⚠️ این صفحه نمونه‌ی نمایشی است: درگاه پرداخت وصل نیست، هزینه‌ی ارسال محاسبه نمی‌شود و اطلاعات شما به هیچ‌جا ارسال یا ذخیره نمی‌شود.
+            </p>
+            <button type="submit" class="sm:col-span-2 btn-primary h-12 text-sm mt-4">ثبت سفارش (نمایشی)</button>
+          </form>
+          </div>
+          <aside class="bk-card p-4 sm:p-6 lg:sticky lg:top-24" aria-label="خلاصه‌ی سفارش">
+            <div class="flex items-center justify-between mb-2">
+              <h2 class="font-bold">خلاصه‌ی سفارش</h2>
+              <button type="button" id="edit-cart" class="text-xs text-bk-fg hover:underline cursor-pointer">ویرایش سبد</button>
+            </div>
+            <ul id="summary-items"></ul>
+            <div class="flex items-center justify-between pt-4 mt-2 border-t border-bk-line">
+              <span class="font-bold text-sm">جمع کالاها:</span>
+              <span class="font-bold text-bk-fg"><span id="summary-total">۰</span> تومان</span>
+            </div>
+            <p class="text-[11px] text-bk-muted mt-2">هزینه‌ی ارسال در این نمونه محاسبه نمی‌شود.</p>
+          </aside>
+        </div>
+
+        <div id="checkout-done" class="hidden bk-card p-8 text-center max-w-xl mx-auto">
+          <p class="jp-text text-5xl text-bk-red/40 mb-3" aria-hidden="true">完</p>
+          <h2 class="font-bold text-lg mb-2">سفارش نمایشی ثبت شد</h2>
+          <p class="text-sm text-bk-muted leading-7 mb-4">کد نمونه: <b class="ltr-text text-bk-fg" id="order-code"></b><br />
+          این یک آزمایش بود: هیچ سفارش واقعی ثبت نشد، پرداختی انجام نشد و اطلاعاتی ارسال نشد.</p>
+          <a href="./index.html" class="btn-primary h-11 px-6 text-sm inline-flex">بازگشت به صفحه‌ی اصلی</a>
+        </div>
+      </section>
+    </main>
+
+    <footer id="site-footer"></footer>
+
+    <script type="module" src="./src/js/checkout-page.js"></script>
+  </body>
+</html>

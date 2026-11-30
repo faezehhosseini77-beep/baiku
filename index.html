@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="BAIKU (バイク) فروشگاه تخصصی لاستیک و روغن موتور موتورسیکلت" />
+    <title>BAIKU | バイク - لاستیک و روغن موتور</title>
+    <link rel="stylesheet" href="./src/css/output.css" />
+  </head>
+  <body class="overflow-x-hidden font-sans">
+    <!-- هدر و فوتر را src/js/layout.js پر می‌کند (در همه‌ی صفحه‌ها یکسان) -->
+    <header id="site-header"></header>
+
+    <main>
+      <!-- ================= Hero ================= -->
+      <!--
+        تصویر Hero: src/image/hero.jpg (۲۵۷۶×۹۰۶). موتور سمت چپ تصویر است و سمت راست برای متن خالی مانده.
+        - دسکتاپ: تصویر پس‌زمینه‌ی کل بخش است و ارتفاع بخش با نسبت تصویر تغییر می‌کند، پس موتور هیچ‌وقت از بالا و پایین بریده نمی‌شود.
+        - موبایل: تصویر بالا و متن زیر آن قرار می‌گیرد (متن داخل تصویر نیست).
+      -->
+      <section class="relative overflow-hidden bg-bk-bg border-b-2 border-bk-red lg:aspect-[2576/906] lg:min-h-[26rem]" aria-labelledby="hero-title">
+        <img src="./src/image/hero.jpg" alt="موتورسیکلت و سوارکار با نوشته‌ی BAIKU روی پس‌زمینه‌ی خاکستری" width="2576" height="906"
+          class="block w-full h-56 sm:h-72 object-cover object-left lg:absolute lg:inset-0 lg:h-full" fetchpriority="high" />
+        <div class="relative lg:absolute lg:inset-0 lg:flex lg:items-center">
+          <div class="max-w-350 mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 lg:py-0">
+            <div class="lg:w-1/2">
+              <p class="tag-mini mb-4"><span class="speed-stripes ml-3 align-middle" aria-hidden="true"></span>TIRES · ENGINE OIL · <span class="jp-text">バイク</span></p>
+              <h1 id="hero-title" class="font-fa text-4xl sm:text-5xl lg:text-6xl leading-[1.2]">
+                دقت ژاپنی<br /><span class="underline decoration-bk-red decoration-[6px] underline-offset-[12px]">زیر هر چرخ</span>
+              </h1>
+              <p class="mt-6 text-sm sm:text-base leading-8 max-w-md">
+                لاستیک و روغن موتور با مشخصات فنی شفاف: سایز، گرید و استانداردها را ببینید و آگاهانه انتخاب کنید.
+              </p>
+              <div class="flex flex-wrap gap-3 mt-7">
+                <a href="./tires.html" class="btn-primary h-12 px-7 text-sm sm:text-base">مشاهده‌ی لاستیک‌ها</a>
+                <a href="./oils.html" class="btn-outline h-12 px-7 text-sm sm:text-base">روغن موتور</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= محصول مناسب موتورت را پیدا کن (فقط سایز لاستیک) ================= -->
+      <section id="finder" class="bg-bk-surface scroll-mt-20 border-y-2 border-bk-red relative overflow-hidden" aria-labelledby="finder-title">
+        <div class="pattern-wave absolute inset-0 opacity-50" aria-hidden="true"></div>
+        <div class="relative max-w-350 mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
+          <div class="lg:col-span-5">
+            <p class="tag-mini text-bk-fg mb-2">TIRE SIZE FINDER</p>
+            <h2 id="finder-title" class="font-fa text-2xl sm:text-3xl">محصول مناسب موتورت را پیدا کن</h2>
+            <p class="text-sm text-bk-muted mt-2">پهنا، فاق و رینگ را از روی عدد نوشته‌شده روی لاستیک (مثلاً 90/90-17) انتخاب کنید.</p>
+          </div>
+          <form id="finder-form" class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+            <label class="text-xs">پهنا (Width)<select id="f-width" class="bk-select w-full"></select></label>
+            <label class="text-xs">فاق (Aspect Ratio)<select id="f-aspect" class="bk-select w-full"></select></label>
+            <label class="text-xs">رینگ (Rim)<select id="f-rim" class="bk-select w-full"></select></label>
+            <button type="submit" class="btn-primary h-11 text-sm">نمایش محصولات</button>
+          </form>
+        </div>
+      </section>
+      <!-- نتیجه‌ی فیلتر (finder.js پر می‌کند) -->
+      <div id="f-result" class="max-w-350 mx-auto px-4 sm:px-6 lg:px-8" aria-live="polite"></div>
+
+      <!-- ================= دسته‌بندی‌ها ================= -->
+      <section id="categories" class="scroll-mt-20 max-w-350 mx-auto px-4 sm:px-6 lg:px-8 pt-14 lg:pt-20" aria-labelledby="categories-title">
+        <div class="flex items-center gap-x-3 mb-8">
+          <span class="speed-stripes" aria-hidden="true"></span>
+          <h2 id="categories-title" class="font-fa text-xl sm:text-3xl">دسته‌بندی محصولات</h2>
+        </div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-6">
+          <a href="./tires.html" class="bk-card group relative block overflow-hidden">
+            <img src="./src/image/categories/tires.svg" alt="" class="w-full aspect-4/3 object-cover transition duration-500 group-hover:scale-105" />
+            <div class="p-3 sm:p-4 border-t-2 border-bk-red flex items-center justify-between gap-x-2">
+              <div><p class="tag-mini text-bk-muted">TIRES</p><h3 class="font-fa text-base sm:text-lg">لاستیک</h3></div>
+              <span class="jp-text text-bk-red text-3xl font-bold leading-none" aria-hidden="true">輪</span>
+            </div>
+          </a>
+          <a href="./oils.html" class="bk-card group relative block overflow-hidden">
+            <img src="./src/image/categories/oils.svg" alt="" class="w-full aspect-4/3 object-cover transition duration-500 group-hover:scale-105" />
+            <div class="p-3 sm:p-4 border-t-2 border-bk-red flex items-center justify-between gap-x-2">
+              <div><p class="tag-mini text-bk-muted">ENGINE OIL</p><h3 class="font-fa text-base sm:text-lg">روغن موتور</h3></div>
+              <span class="jp-text text-bk-red text-3xl font-bold leading-none" aria-hidden="true">油</span>
+            </div>
+          </a>
+          <a href="./parts.html" class="bk-card group relative block overflow-hidden">
+            <img src="./src/image/categories/parts.svg" alt="" class="w-full aspect-4/3 object-cover transition duration-500 group-hover:scale-105" />
+            <div class="p-3 sm:p-4 border-t-2 border-bk-red flex items-center justify-between gap-x-2">
+              <div><p class="tag-mini text-bk-muted">PARTS</p><h3 class="font-fa text-base sm:text-lg">قطعات یدکی موتور</h3></div>
+              <span class="jp-text text-bk-red text-3xl font-bold leading-none" aria-hidden="true">部</span>
+            </div>
+          </a>
+          <a href="./accessories.html" class="bk-card group relative block overflow-hidden">
+            <img src="./src/image/categories/accessories.svg" alt="" class="w-full aspect-4/3 object-cover transition duration-500 group-hover:scale-105" />
+            <div class="p-3 sm:p-4 border-t-2 border-bk-red flex items-center justify-between gap-x-2">
+              <div><p class="tag-mini text-bk-muted">ACCESSORIES</p><h3 class="font-fa text-base sm:text-lg">اکسسوری</h3></div>
+              <span class="jp-text text-bk-red text-3xl font-bold leading-none" aria-hidden="true">装</span>
+            </div>
+          </a>
+        </div>
+      </section>
+
+      <!-- ================= پرفروش‌ها ================= -->
+      <section id="popular" class="scroll-mt-20 max-w-350 mx-auto px-4 sm:px-6 lg:px-8 pt-14 lg:pt-24" aria-labelledby="popular-title">
+        <div class="flex flex-wrap items-end justify-between gap-3 mb-8">
+          <div class="flex items-center gap-x-3">
+            <span class="speed-stripes" aria-hidden="true"></span>
+            <h2 id="popular-title" class="font-fa text-xl sm:text-3xl">محصولات پرفروش</h2>
+          </div>
+          <p class="text-xs text-bk-muted border border-bk-line px-3 py-1.5">محصولات، قیمت‌ها و مشخصات این بخش نمونه و نمایشی هستند.</p>
+        </div>
+        <!-- کارت‌ها را main.js از روی src/data می‌سازد -->
+        <div id="popular-products" class="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6"></div>
+      </section>
+
+      <!-- ================= بنرها ================= -->
+      <section class="max-w-350 mx-auto px-4 sm:px-6 lg:px-8 pt-14 lg:pt-24" aria-label="پیشنهادها">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6">
+          <a href="#finder" class="bk-card group relative block overflow-hidden p-6 sm:p-8 min-h-48 border-t-4 border-t-bk-red">
+            <span class="font-display ltr-text absolute -bottom-6 left-3 text-8xl text-bk-red/25 leading-none select-none" aria-hidden="true">TIRE</span>
+            <div class="relative">
+              <p class="tag-mini text-bk-fg mb-2">SIZE</p>
+              <h3 class="font-fa text-xl sm:text-2xl mb-2">سایز لاستیک را انتخاب کنید</h3>
+              <p class="text-sm text-bk-muted leading-7 mb-5 max-w-sm">فقط سایزهایی که واقعاً در کاتالوگ هست نشان داده می‌شود.</p>
+              <span class="btn-primary h-10 px-5 text-sm">فیلتر سایز</span>
+            </div>
+          </a>
+          <a href="./oils.html" class="bk-card group relative block overflow-hidden p-6 sm:p-8 min-h-48 border-t-4 border-t-bk-red">
+            <span class="font-display ltr-text absolute -bottom-6 left-3 text-8xl text-bk-red/15 leading-none select-none" aria-hidden="true">OIL</span>
+            <div class="relative">
+              <p class="tag-mini mb-2">ENGINE OIL</p>
+              <h3 class="font-fa text-xl sm:text-2xl mb-2">روغن موتور</h3>
+              <p class="text-sm leading-7 mb-5 max-w-sm">گرید و استاندارد مناسب را حتماً از دفترچه‌ی راهنمای موتور خود بخوانید.</p>
+              <span class="btn-primary h-10 px-5 text-sm">مشاهده‌ی روغن‌ها</span>
+            </div>
+          </a>
+        </div>
+      </section>
+
+      <!-- ================= درباره ================= -->
+      <section id="about" class="bg-bk-surface scroll-mt-20 mt-16 lg:mt-24 relative overflow-hidden" aria-labelledby="about-title">
+        <div class="pattern-wave absolute inset-0 opacity-60" aria-hidden="true"></div>
+        <div class="relative max-w-350 mx-auto px-4 sm:px-6 lg:px-8 py-14 lg:py-20 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-16 items-center">
+          <div>
+            <p class="jp-text text-bk-red text-5xl sm:text-7xl font-bold leading-none mb-4 select-none" aria-hidden="true">バイク</p>
+            <h2 id="about-title" class="font-fa text-2xl sm:text-4xl mb-5">درباره‌ی BAIKU</h2>
+            <p class="text-bk-muted text-sm sm:text-base leading-8 mb-4">
+              «بایکو» در زبان ژاپنی یعنی موتورسیکلت. این نام را برای فروشگاهی انتخاب کرده‌ایم که ارزش‌هایش همان ارزش‌های فرهنگ موتورسواری ژاپن است: دقت مهندسی، عملکرد و اعتماد.
+            </p>
+            <p class="text-bk-muted text-sm sm:text-base leading-8">
+              تمرکز BAIKU روی لاستیک و روغن موتور است؛ دو قطعه‌ای که انتخاب نادرستشان مستقیم روی ایمنی و عمر موتور اثر می‌گذارد. به همین دلیل هر محصول با مشخصات فنی کامل و خوانا ارائه می‌شود.
+            </p>
+          </div>
+          <ul class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+            <li class="bk-card p-5">
+              <span class="jp-text text-bk-red text-2xl font-bold block mb-3" aria-hidden="true">真</span>
+              <h3 class="font-fa text-base mb-2">اصالت کالا</h3>
+              <p class="text-xs sm:text-sm text-bk-muted leading-7">تأمین محصول از منابع معتبر و قابل پیگیری.</p>
+            </li>
+            <li class="bk-card p-5">
+              <span class="jp-text text-bk-red text-2xl font-bold block mb-3" aria-hidden="true">確</span>
+              <h3 class="font-fa text-base mb-2">اطلاعات فنی دقیق</h3>
+              <p class="text-xs sm:text-sm text-bk-muted leading-7">سایز، گرید و استانداردها بر اساس مشخصات سازنده.</p>
+            </li>
+            <li class="bk-card p-5">
+              <span class="jp-text text-bk-red text-2xl font-bold block mb-3" aria-hidden="true">速</span>
+              <h3 class="font-fa text-base mb-2">ارسال سریع</h3>
+              <p class="text-xs sm:text-sm text-bk-muted leading-7">بسته‌بندی ایمن و ارسال به‌موقع سفارش‌ها.</p>
+            </li>
+            <li class="bk-card p-5">
+              <span class="jp-text text-bk-red text-2xl font-bold block mb-3" aria-hidden="true">導</span>
+              <h3 class="font-fa text-base mb-2">راهنمایی تخصصی</h3>
+              <p class="text-xs sm:text-sm text-bk-muted leading-7">اگر مطمئن نیستید چه محصولی لازم دارید، کنارتان هستیم.</p>
+            </li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <footer id="site-footer"></footer>
+
+    <script type="module" src="./src/js/main.js"></script>
+  </body>
+</html>

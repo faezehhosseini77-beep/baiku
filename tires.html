@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="لاستیک موتورسیکلت در BAIKU؛ فیلتر بر اساس سایز، رینگ و نوع تیوب" />
+    <title>لاستیک موتورسیکلت | BAIKU | バイク</title>
+    <link rel="stylesheet" href="./src/css/output.css" />
+  </head>
+  <body class="overflow-x-hidden font-sans">
+    <!-- هدر و فوتر را src/js/layout.js پر می‌کند (در همه‌ی صفحه‌ها یکسان) -->
+    <header id="site-header"></header>
+
+    <main>
+      <!-- ================= عنوان صفحه ================= -->
+      <section class="bg-bk-surface relative border-b-2 border-bk-red overflow-hidden">
+        <div class="pattern-wave absolute inset-0 opacity-50" aria-hidden="true"></div>
+        <div class="relative max-w-350 mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-14">
+          <nav aria-label="مسیر صفحه" class="text-xs text-bk-muted mb-4">
+            <a href="./index.html" class="hover:underline hover:decoration-bk-red hover:decoration-2 hover:underline-offset-4 transition">خانه</a>
+            <span class="mx-2">/</span>
+            <span class="text-bk-fg">لاستیک موتورسیکلت</span>
+          </nav>
+          <div class="flex items-end justify-between gap-4">
+            <div>
+              <h1 class="font-fa text-3xl sm:text-5xl">لاستیک موتورسیکلت</h1>
+              <p class="text-bk-muted text-sm sm:text-base leading-7 sm:leading-8 mt-3 max-w-2xl">بر اساس عرض، نسبت ارتفاع و قطر رینگ فیلتر کنید یا سایز را مستقیم جستجو کنید.</p>
+            </div>
+            <span class="jp-text text-6xl sm:text-8xl text-bk-red/25 leading-none select-none" aria-hidden="true">輪</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= فیلترها و نتیجه‌ها ================= -->
+      <section class="max-w-350 mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12" aria-label="لیست محصولات">
+        <p class="text-xs text-bk-muted border border-bk-line px-3 py-2 mb-6">
+          محصولات، قیمت‌ها و مشخصات این صفحه نمونه و نمایشی هستند و برای تست فیلترها گذاشته شده‌اند.
+        </p>
+
+        <div class="grid grid-cols-1 lg:grid-cols-[18rem_1fr] gap-6 lg:gap-8 items-start">
+          <!-- پنل فیلترها (در موبایل با دکمه‌ی «فیلترها» باز می‌شود) -->
+          <aside id="filters-panel" class="hidden lg:block bk-card p-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto" aria-label="فیلترها">
+            <div class="flex items-center justify-between pb-2 border-b border-bk-line">
+              <h2 class="font-bold">فیلترها</h2>
+              <button type="button" id="clear-filters" class="hidden text-xs text-bk-fg hover:underline hover:decoration-bk-red hover:decoration-2 hover:underline-offset-4 underline cursor-pointer">پاک کردن همه</button>
+            </div>
+            <!-- فیلترها را listing.js از روی داده‌ها می‌سازد -->
+            <form id="filters-form">
+              <div id="filter-groups"></div>
+            </form>
+          </aside>
+
+          <div class="min-w-0">
+            <!-- نوار ابزار: دکمه‌ی فیلتر موبایل، جستجو، مرتب‌سازی -->
+            <div class="flex flex-col sm:flex-row gap-3 mb-4">
+              <button type="button" id="filters-toggle" class="lg:hidden btn-outline h-11 px-4 text-sm" aria-expanded="false" aria-controls="filters-panel">
+                فیلترها
+                <span id="filters-badge" class="hidden min-w-5 h-5 px-1 rounded-full bg-bk-red text-white text-[11px] leading-5 text-center">0</span>
+              </button>
+              <div class="relative flex-1">
+                <input id="listing-search" type="text" dir="auto" class="bk-input pl-10" placeholder="جستجوی نام، برند یا سایز (مثلاً 90/90-17)" aria-label="جستجو در محصولات" autocomplete="off" />
+                <button type="button" id="search-clear" class="hidden absolute left-1 top-1/2 -translate-y-1/2 w-8 h-8 text-bk-muted hover:text-bk-fg cursor-pointer" aria-label="پاک کردن جستجو">✕</button>
+              </div>
+              <select id="sort-select" class="bk-select" aria-label="مرتب‌سازی">
+                <option value="popular">محبوب‌ترین</option>
+                <option value="newest">جدیدترین</option>
+                <option value="price-asc">ارزان‌ترین</option>
+                <option value="price-desc">گران‌ترین</option>
+              </select>
+            </div>
+
+            <p id="results-count" class="text-xs text-bk-muted mb-4" aria-live="polite"></p>
+
+            <div id="results-grid" class="grid grid-cols-1 min-[420px]:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4 lg:gap-6"></div>
+
+            <!-- پیام وقتی نتیجه‌ای نیست -->
+            <div id="empty-state" class="hidden bk-card p-8 text-center">
+              <p class="font-bold mb-3">محصولی با این مشخصات پیدا نشد</p>
+              <p class="text-sm text-bk-muted leading-7 max-w-lg mx-auto mb-5">
+                فیلترها را کمتر کنید یا عبارت دیگری را جستجو کنید. اگر مطمئن نیستید چه محصولی برای موتورتان لازم است، به دفترچه‌ی راهنمای موتور مراجعه کنید یا با پشتیبانی تماس بگیرید.
+              </p>
+              <button type="button" id="empty-clear" class="btn-primary h-10 px-6 text-sm">پاک کردن فیلترها و جستجو</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer id="site-footer"></footer>
+
+    <script type="module" src="./src/js/tires-page.js"></script>
+  </body>
+</html>

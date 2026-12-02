@@ -222,7 +222,7 @@ label > .bk-select.bk-select-btn {
   position: absolute;
   z-index: 35; /* بالاتر از هدر چسبان (30)، پایین‌تر از کشو و پنجره‌ی ورود (40+) */
   box-sizing: border-box;
-  max-height: 15rem;
+  max-height: 30rem; /* فقط پیش‌فرض؛ ارتفاع واقعی را select-menu.js (ده گزینه‌ی قابل‌مشاهده) تنظیم می‌کند */
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;

@@ -19,6 +19,9 @@ import { escapeHtml } from "./utils.js";
 
 const GAP = 6; // فاصله‌ی منو تا فیلد (px)
 const HEADER_SAFE = 96; // هنگام اسکرول خودکار، فیلد زیر هدر چسبان نرود (px)
+const VISIBLE_ROWS = 11; // ردیف‌هایی که بدون اسکرول دیده می‌شوند: ۱۰ مقدار + گزینه‌ی خالیِ «همه»
+const EDGE = 12; // حداقل فاصله‌ی انتهای منو تا پایین صفحه (px)
+const MIN_HEIGHT = 140; // کمترین ارتفاع منو در فضای خیلی کم (px)
 
 const CHEVRON =
   '<svg class="bk-select-btn__chevron" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -117,17 +120,39 @@ function enhanceSelect(select) {
     menu.style.top = `${r.bottom + window.scrollY + GAP}px`;
   }
 
-  // اگر پایین صفحه جا نیست، صفحه را (نرم) به اندازه‌ی لازم اسکرول می‌کند؛ جهت منو عوض نمی‌شود
+  // ارتفاع لازم برای نمایش VISIBLE_ROWS ردیف اول (یا همه‌ی ردیف‌ها اگر کمتر بودند)
+  function rowsHeight() {
+    menu.style.maxHeight = "none";
+    const last = menu.children[Math.min(VISIBLE_ROWS, menu.children.length) - 1];
+    if (!last) return 0;
+    const borders = menu.offsetHeight - menu.clientHeight;
+    return last.offsetTop + last.offsetHeight + parseFloat(getComputedStyle(menu).paddingBottom) + borders;
+  }
+
+  // ارتفاع منو = ردیف‌های لازم، ولی نه بیشتر از فضای زیر فیلد (با احتساب اسکرولی که صفحه می‌خورد).
+  // اگر گزینه‌ها بیشتر از ارتفاع باشند، اسکرول داخلی منو فعال می‌ماند.
+  function fitHeight(pageScroll = 0) {
+    const wanted = rowsHeight();
+    const r = button.getBoundingClientRect();
+    const room = window.innerHeight - (r.bottom - pageScroll) - GAP - EDGE;
+    menu.style.maxHeight = `${Math.max(MIN_HEIGHT, Math.min(wanted, room))}px`;
+  }
+
+  // اگر پایین صفحه جا نیست، صفحه را (نرم) به اندازه‌ی لازم اسکرول می‌کند؛ جهت منو عوض نمی‌شود.
+  // مقدار اسکرول را برمی‌گرداند تا ارتفاع منو با آن هماهنگ شود.
   function revealMenu() {
     const r = button.getBoundingClientRect();
-    const over = r.bottom + GAP + menu.offsetHeight + 12 - window.innerHeight;
-    if (over > 0) window.scrollBy({ top: Math.max(0, Math.min(over, r.top - HEADER_SAFE)), behavior: "smooth" });
+    const over = r.bottom + GAP + rowsHeight() + EDGE - window.innerHeight;
+    const by = Math.max(0, Math.min(over, r.top - HEADER_SAFE));
+    if (by > 0) window.scrollBy({ top: by, behavior: "smooth" });
+    return by;
   }
 
   function open() {
     if (closeCurrent && closeCurrent !== close) closeCurrent();
     render();
     position();
+    fitHeight(revealMenu());
     menu.dataset.open = "true";
     button.setAttribute("aria-expanded", "true");
     closeCurrent = close;
@@ -135,7 +160,6 @@ function enhanceSelect(select) {
     // گزینه‌ی انتخاب‌شده وسط منو بیاید
     const el = menu.children[active];
     if (el) menu.scrollTop = Math.max(0, el.offsetTop - (menu.clientHeight - el.offsetHeight) / 2);
-    revealMenu();
   }
 
   function close({ focus = false } = {}) {
@@ -203,7 +227,11 @@ function enhanceSelect(select) {
   document.addEventListener("pointerdown", (e) => {
     if (isOpen() && !menu.contains(e.target) && !button.contains(e.target)) close();
   });
-  window.addEventListener("resize", () => isOpen() && position());
+  window.addEventListener("resize", () => {
+    if (!isOpen()) return;
+    position();
+    fitHeight();
+  });
 
   // کلیک روی متن عنوان، مثل قبل فیلد را فعال می‌کند
   label?.addEventListener("click", (e) => {

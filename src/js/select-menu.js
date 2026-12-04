@@ -19,7 +19,9 @@ import { escapeHtml } from "./utils.js";
 
 const GAP = 6; // فاصله‌ی منو تا فیلد (px)
 const HEADER_SAFE = 96; // هنگام اسکرول خودکار، فیلد زیر هدر چسبان نرود (px)
-const VISIBLE_ROWS = 11; // ردیف‌هایی که بدون اسکرول دیده می‌شوند: ۱۰ مقدار + گزینه‌ی خالیِ «همه»
+const FULL_ROWS = 10; // تا این تعداد ردیف (شامل گزینه‌ی خالیِ «همه») منو کامل و بدون اسکرول باز می‌شود
+const PEEK_ROW = 9; // اگر ردیف‌ها بیشتر بودند: ۹ ردیف کامل + نیمه‌ی ردیفِ بعدی دیده می‌شود تا ادامه‌ی لیست معلوم باشد
+const FADE = 28; // ارتفاع محوشدگی پایین منو (px)؛ باید با --bk-menu-fade در main.css یکی باشد
 const EDGE = 12; // حداقل فاصله‌ی انتهای منو تا پایین صفحه (px)
 const MIN_HEIGHT = 140; // کمترین ارتفاع منو در فضای خیلی کم (px)
 
@@ -107,9 +109,18 @@ function enhanceSelect(select) {
     if (scroll) {
       const top = el.offsetTop;
       const bottom = top + el.offsetHeight;
+      // پایین منو یک محوشدگی هست؛ گزینه‌ی فعال نباید زیر آن بماند
       if (top < menu.scrollTop) menu.scrollTop = top - 6;
-      else if (bottom > menu.scrollTop + menu.clientHeight) menu.scrollTop = bottom - menu.clientHeight + 6;
+      else if (bottom > menu.scrollTop + menu.clientHeight - FADE) menu.scrollTop = bottom - menu.clientHeight + FADE;
+      updateMore();
     }
+  }
+
+  // نشانه‌ی «ادامه‌ی لیست»: تا وقتی گزینه‌ای زیر دید مانده، data-more روشن است (CSS محوشدگی را نشان می‌دهد)
+  function updateMore() {
+    const more = menu.scrollHeight - menu.scrollTop - menu.clientHeight > 4;
+    if (more) menu.dataset.more = "true";
+    else delete menu.dataset.more;
   }
 
   // منو را دقیقاً زیر فیلد و هم‌عرض آن می‌گذارد (مختصات سند، پس با اسکرول صفحه جابه‌جا نمی‌شود)
@@ -120,22 +131,30 @@ function enhanceSelect(select) {
     menu.style.top = `${r.bottom + window.scrollY + GAP}px`;
   }
 
-  // ارتفاع لازم برای نمایش VISIBLE_ROWS ردیف اول (یا همه‌ی ردیف‌ها اگر کمتر بودند)
+  // ارتفاع مطلوب منو:
+  //  - تا FULL_ROWS گزینه: همه‌ی گزینه‌ها کامل (بدون اسکرول)
+  //  - بیشتر: PEEK_ROW ردیف کامل + نیمی از ردیف بعدی، تا هم اسکرول‌پذیری معلوم باشد هم ارتفاع ثابت بماند
   function rowsHeight() {
     menu.style.maxHeight = "none";
-    const last = menu.children[Math.min(VISIBLE_ROWS, menu.children.length) - 1];
-    if (!last) return 0;
+    const rows = menu.children;
+    if (!rows.length) return 0;
     const borders = menu.offsetHeight - menu.clientHeight;
-    return last.offsetTop + last.offsetHeight + parseFloat(getComputedStyle(menu).paddingBottom) + borders;
+    if (rows.length <= FULL_ROWS) {
+      const last = rows[rows.length - 1];
+      return last.offsetTop + last.offsetHeight + parseFloat(getComputedStyle(menu).paddingBottom) + borders;
+    }
+    const peek = rows[PEEK_ROW];
+    return peek.offsetTop + peek.offsetHeight / 2 + borders;
   }
 
-  // ارتفاع منو = ردیف‌های لازم، ولی نه بیشتر از فضای زیر فیلد (با احتساب اسکرولی که صفحه می‌خورد).
+  // ارتفاع منو = مقدار مطلوب (rowsHeight)، ولی نه بیشتر از فضای زیر فیلد (با احتساب اسکرولی که صفحه می‌خورد).
   // اگر گزینه‌ها بیشتر از ارتفاع باشند، اسکرول داخلی منو فعال می‌ماند.
   function fitHeight(pageScroll = 0) {
     const wanted = rowsHeight();
     const r = button.getBoundingClientRect();
     const room = window.innerHeight - (r.bottom - pageScroll) - GAP - EDGE;
     menu.style.maxHeight = `${Math.max(MIN_HEIGHT, Math.min(wanted, room))}px`;
+    updateMore();
   }
 
   // اگر پایین صفحه جا نیست، صفحه را (نرم) به اندازه‌ی لازم اسکرول می‌کند؛ جهت منو عوض نمی‌شود.
@@ -160,11 +179,13 @@ function enhanceSelect(select) {
     // گزینه‌ی انتخاب‌شده وسط منو بیاید
     const el = menu.children[active];
     if (el) menu.scrollTop = Math.max(0, el.offsetTop - (menu.clientHeight - el.offsetHeight) / 2);
+    updateMore();
   }
 
   function close({ focus = false } = {}) {
     if (!isOpen()) return;
     delete menu.dataset.open;
+    delete menu.dataset.more;
     button.setAttribute("aria-expanded", "false");
     button.removeAttribute("aria-activedescendant");
     if (closeCurrent === close) closeCurrent = null;
@@ -212,6 +233,8 @@ function enhanceSelect(select) {
       if (hit !== -1) setActive((from + hit) % texts.length);
     }
   });
+
+  menu.addEventListener("scroll", updateMore, { passive: true });
 
   // با کلیک روی گزینه‌ها فوکوس از دکمه نرود
   menu.addEventListener("mousedown", (e) => e.preventDefault());

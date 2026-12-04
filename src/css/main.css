@@ -222,10 +222,12 @@ label > .bk-select.bk-select-btn {
   position: absolute;
   z-index: 35; /* بالاتر از هدر چسبان (30)، پایین‌تر از کشو و پنجره‌ی ورود (40+) */
   box-sizing: border-box;
-  max-height: 30rem; /* فقط پیش‌فرض؛ ارتفاع واقعی را select-menu.js (ده گزینه‌ی قابل‌مشاهده) تنظیم می‌کند */
+  --bk-menu-fade: 28px; /* ارتفاع محوشدگی «ادامه‌ی لیست»؛ با FADE در select-menu.js یکی باشد */
+  max-height: 30rem; /* فقط پیش‌فرض؛ ارتفاع واقعی را select-menu.js (۹ گزینه‌ی کامل + نیمی از گزینه‌ی بعد) تنظیم می‌کند */
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: contain; /* اسکرول داخل منو به صفحه منتقل نمی‌شود */
   scrollbar-width: thin;
+  scrollbar-color: rgb(8 8 8 / 0.35) transparent;
   padding: 0.375rem;
   background-color: var(--color-bk-white);
   border: 1px solid var(--color-bk-line);
@@ -245,6 +247,45 @@ label > .bk-select.bk-select-btn {
   transform: none;
   transition: opacity 0.16s ease, transform 0.16s ease, visibility 0s;
 }
+/* اسکرول‌بار مینیمال (برای Safari/WebKit قدیمی؛ مرورگرهای دیگر از scrollbar-color بالا استفاده می‌کنند) */
+.bk-menu::-webkit-scrollbar {
+  width: 6px;
+}
+.bk-menu::-webkit-scrollbar-track {
+  background: transparent;
+}
+.bk-menu::-webkit-scrollbar-thumb {
+  background-color: rgb(8 8 8 / 0.3);
+  border-radius: 999px;
+}
+.bk-menu::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-bk-red);
+}
+.bk-menu:hover {
+  scrollbar-color: var(--color-bk-red) transparent;
+}
+
+/* نشانه‌ی ادامه‌ی لیست: وقتی گزینه‌ای زیر دید مانده (data-more از select-menu.js)،
+   پایین منو کمی محو می‌شود و یک فلش ظریف دیده می‌شود. طول آن در چیدمان صفر است، پس روی اسکرول اثری ندارد. */
+.bk-menu::after {
+  content: "";
+  display: block;
+  position: sticky;
+  bottom: 0;
+  height: var(--bk-menu-fade);
+  margin: calc(var(--bk-menu-fade) * -1) -0.375rem 0;
+  pointer-events: none;
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 20 20'><path d='M5 7.5l5 5 5-5' fill='none' stroke='%23880a03' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/></svg>")
+      center bottom 3px / 14px 14px no-repeat,
+    linear-gradient(to top, var(--color-bk-white) 25%, rgb(255 255 255 / 0));
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.bk-menu[data-more="true"]::after {
+  opacity: 1;
+}
+
 .bk-menu__option {
   display: flex;
   align-items: center;
@@ -288,6 +329,7 @@ label > .bk-select.bk-select-btn {
 }
 @media (prefers-reduced-motion: reduce) {
   .bk-menu,
+  .bk-menu::after,
   .bk-select-btn__chevron {
     transition: none;
   }

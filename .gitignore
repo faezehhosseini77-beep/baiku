@@ -10,3 +10,6 @@ src/css/output.css
 Thumbs.db
 
 .vscode/
+# Backend (Laravel): generated at runtime, never committed
+backend/public/site/
+backend/public/uploads/

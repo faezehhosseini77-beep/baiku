@@ -145,3 +145,18 @@ test("fetchFilterOptions accepts a kind and calls the category slug", async () =
   assert.equal(calls[0].url, "/api/v1/categories/oils/filters");
   assert.equal(options.category.slug, "oils");
 });
+
+test("account status codes get their own kinds", async () => {
+  await rejectsWith(apiGet("/me", fakeFetch(401, { message: "Unauthenticated." })), "unauthenticated");
+  await rejectsWith(apiGet("/me", fakeFetch(403, { message: "no" })), "forbidden");
+  await rejectsWith(apiGet("/me", fakeFetch(419, { message: "CSRF token mismatch." })), "csrf");
+});
+
+test("catalog GETs still send no body and no explicit credentials", async () => {
+  const { fetchImpl, calls } = fakeFetch(200, { data: [] });
+  await apiGet("/categories", { fetchImpl });
+  assert.equal(calls[0].init.method, "GET");
+  assert.equal(calls[0].init.body, undefined);
+  assert.equal(calls[0].init.credentials, undefined);
+  assert.deepEqual(calls[0].init.headers, { Accept: "application/json" });
+});

@@ -67,7 +67,9 @@ export function errorBox(state) {
 }
 
 /* ---------- اتصال به یک ظرف در صفحه ---------- */
-export function mountLoader(container, { load, render, skeleton = () => skeletonCards() }) {
+// renderError(state): اختیاری؛ برای خطاهایی که نمای خودشان را دارند (مثل «پیدا نشد») رشته برمی‌گرداند،
+// وگرنه همان جعبه‌ی خطای مشترک نشان داده می‌شود
+export function mountLoader(container, { load, render, skeleton = () => skeletonCards(), renderError = () => null }) {
   let loader;
 
   container.addEventListener("click", (event) => {
@@ -88,7 +90,7 @@ export function mountLoader(container, { load, render, skeleton = () => skeleton
         // هر ثانیه‌ی شمارش معکوس فقط همان متن عوض می‌شود تا تمرکز روی دکمه از دست نرود
         const counter = state.status === "waiting" && container.querySelector("[data-countdown]");
         if (counter) counter.textContent = countdownText(state.secondsLeft);
-        else container.innerHTML = errorBox(state);
+        else container.innerHTML = (state.status === "error" && renderError(state)) || errorBox(state);
       }
     },
   });

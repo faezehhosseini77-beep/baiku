@@ -1,156 +1,246 @@
-// فقط برای صفحه‌ی جزئیات محصول (product.html?id=...)
+// فقط برای صفحه‌ی جزئیات محصول (product.html?id=<slug>&variant=<id>)
 import "./common.js"; // منو، جستجو، سبد خرید و ورود
-import { tires } from "../data/tires.js";
-import { oils } from "../data/oils.js";
-import { bikes } from "../data/bikes.js";
+import { bikes } from "../data/bikes.js"; // سازگاری تأییدشده هنوز محلی است
+import { fetchProduct, fetchProducts } from "./api.js";
 import { productCard, attachCardEvents, getSpec } from "./product-card.js";
 import { SPEC_ROWS, specHtml } from "./specs.js";
+import { cartLine } from "./cart-store.js";
+import { clampQty, pickVariant, showCompareAt, slugFromUrl, variantIdFromUrl, withVariant } from "./product-state.js";
+import { mountLoader, skeletonLines } from "./ui/states.js";
 import { formatPrice, escapeHtml } from "./utils.js";
 
-const all = [...tires, ...oils];
 const root = document.getElementById("product-root");
-const id = new URLSearchParams(location.search).get("id");
-const product = all.find((p) => p.id === id);
+const slug = slugFromUrl(location.search);
 
 const PAGE = { tire: "./tires.html", oil: "./oils.html" };
 const CATEGORY_LABEL = { tire: "لاستیک موتورسیکلت", oil: "روغن موتور" };
+const link = "hover:underline hover:decoration-bk-red hover:decoration-2 hover:underline-offset-4 transition";
 
-if (!product) {
+/* ---------- «پیدا نشد» (slug نامعتبر یا پاسخ ۴۰۴) ---------- */
+function notFoundHtml() {
   document.title = "محصول پیدا نشد | BAIKU";
-  root.innerHTML = `
-    <div class="max-w-350 mx-auto px-4 sm:px-6 lg:px-8 py-20 text-center">
+  return `
+    <div class="max-w-350 mx-auto px-4 sm:px-6 lg:px-8 py-20 text-center" data-not-found>
       <p class="text-lg font-bold mb-2">این محصول پیدا نشد</p>
       <p class="text-sm text-bk-muted mb-6">ممکن است آدرس اشتباه باشد یا محصول از فهرست حذف شده باشد.</p>
       <a href="./tires.html" class="btn-primary h-11 px-6 text-sm inline-flex">لاستیک‌ها</a>
       <a href="./oils.html" class="btn-outline h-11 px-6 text-sm inline-flex mr-2">روغن‌ها</a>
     </div>`;
-} else {
-  start(product);
 }
 
-function start(p) {
-  document.title = `${p.name} | BAIKU | バイク`;
+const pageSkeleton = () => `
+  <div class="max-w-350 mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12 grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
+    <div class="bk-card aspect-square bg-bk-surface motion-safe:animate-pulse" aria-hidden="true"></div>
+    <div class="pt-4">${skeletonLines(7)}</div>
+  </div>`;
+
+if (!slug) {
+  root.innerHTML = notFoundHtml();
+} else {
+  mountLoader(root, {
+    load: (signal) => fetchProduct(slug, { signal }),
+    skeleton: pageSkeleton,
+    renderError: (state) => (state.error?.kind === "not_found" ? notFoundHtml() : null),
+    render: (product) => {
+      start(product);
+      return undefined; // start خودش صفحه را می‌سازد
+    },
+  }).start();
+}
+
+function start(product) {
+  document.title = `${product.name} | BAIKU | バイク`;
+  const variants = product.variants;
+  let variant = pickVariant(variants, variantIdFromUrl(location.search));
+  let p = withVariant(product, variant);
   let qty = 1;
+  let note = "";
 
   /* ---------- سازگاری: فقط از ردیف‌های تأییدشده‌ی bikes.js ---------- */
-  const verifiedMatches = bikes.filter((b) => {
-    if (b.verified !== true) return false;
-    return p.category === "tire" ? b.frontTire === p.size || b.rearTire === p.size : p.viscosity && b.oilViscosity === p.viscosity;
-  });
-
-  const compatibilityHtml = verifiedMatches.length
-    ? `<ul class="text-sm space-y-2">${verifiedMatches
-        .map(
-          (b) =>
-            `<li class="border border-bk-line bg-bk-bg p-3"><b>${escapeHtml(b.brand)} ${escapeHtml(b.model)}</b> <span class="ltr-text text-bk-muted">${escapeHtml(b.years)}</span>
-             ${b.source ? `<span class="block text-xs text-bk-muted mt-1">منبع: ${escapeHtml(b.source)}</span>` : ""}</li>`
-        )
-        .join("")}</ul>
-       <p class="text-xs text-bk-muted mt-3">این فهرست فقط از اطلاعات تأییدشده ساخته می‌شود. باز هم پیش از خرید با دفترچه‌ی موتور خود مطابقت دهید.</p>`
-    : `<p class="text-sm leading-7 text-bk-muted">سازگاری این محصول با مدل‌های موتورسیکلت هنوز <b class="text-bk-fg">تأیید و ثبت نشده</b> است و ما چیزی را حدسی اعلام نمی‌کنیم.
-       پیش از خرید، ${p.category === "tire" ? "سایز" : "گرید و استاندارد"} را با دفترچه‌ی راهنمای موتور خود مطابقت دهید یا با پشتیبانی تماس بگیرید.</p>`;
-
-  /* ---------- محصولات مرتبط ---------- */
-  const key = (x) => (x.category === "tire" ? x.size : x.viscosity);
-  const related = all
-    .filter((x) => x.category === p.category && x.id !== p.id)
-    .sort((a, b) => {
-      const rank = (x) => (key(x) && key(x) === key(p) ? 2 : 0) + (x.brand === p.brand ? 1 : 0);
-      return rank(b) - rank(a) || b.sales - a.sales;
-    })
-    .slice(0, 4);
-
-  /* ---------- رسم صفحه ---------- */
-  function render() {
-    root.innerHTML = `
-      <section class="border-b border-bk-line bg-bk-surface">
-        <nav aria-label="مسیر صفحه" class="max-w-350 mx-auto px-4 sm:px-6 lg:px-8 py-4 text-xs text-bk-muted">
-          <a href="./index.html" class="hover:underline hover:decoration-bk-red hover:decoration-2 hover:underline-offset-4 transition">خانه</a><span class="mx-2">/</span>
-          <a href="${PAGE[p.category]}" class="hover:underline hover:decoration-bk-red hover:decoration-2 hover:underline-offset-4 transition">${CATEGORY_LABEL[p.category]}</a><span class="mx-2">/</span>
-          <span class="text-bk-fg">${escapeHtml(p.name)}</span>
-        </nav>
-      </section>
-
-      <section class="max-w-350 mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12 grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
-        <div class="bk-card relative bg-bk-bg self-start">
-          <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" class="w-full aspect-square object-cover" />
-          ${p.demo ? '<span class="absolute bottom-3 right-3 text-xs text-bk-muted bg-bk-bg/80 px-2 py-1">تصویر و اطلاعات نمونه</span>' : ""}
-        </div>
-
-        <div class="flex flex-col gap-y-5">
-          <div>
-            <p class="text-sm text-bk-muted mb-1">${escapeHtml(p.brand)}</p>
-            <h1 class="text-2xl sm:text-3xl font-bold leading-10">${escapeHtml(p.name)}</h1>
-            <p class="text-bk-fg font-bold text-xl mt-3"><span class="ltr-text">${escapeHtml(getSpec(p))}</span></p>
-          </div>
-
-          ${p.demo ? '<p class="text-xs leading-6 text-bk-muted border border-bk-line bg-bk-surface p-3">این محصول نمونه است: نام، برند، قیمت و موجودی واقعی نیستند و فقط برای نمایش ظاهر سایت‌اند.</p>' : ""}
-
-          <div class="flex items-center gap-x-4">
-            <p class="text-2xl font-bold">${formatPrice(p.price)} <span class="text-sm font-normal text-bk-muted">تومان</span></p>
-            <span class="text-xs font-bold px-2 py-1 ${p.inStock ? "bg-bk-red/20 text-bk-fg border border-bk-red/50" : "bg-bk-bg text-bk-muted border border-bk-line"}">${p.inStock ? "موجود" : "ناموجود"}</span>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-3">
-            <div class="h-12 w-32 border border-bk-line flex items-center justify-between px-3 ${p.inStock ? "" : "opacity-40"}">
-              <button type="button" data-p-qty="1" class="text-lg cursor-pointer" aria-label="افزایش تعداد" ${p.inStock ? "" : "disabled"}>+</button>
-              <span aria-live="polite">${formatPrice(qty)}</span>
-              <button type="button" data-p-qty="-1" class="text-lg cursor-pointer" aria-label="کاهش تعداد" ${p.inStock ? "" : "disabled"}>−</button>
-            </div>
-            <button type="button" data-p-add ${p.inStock ? "" : "disabled"} class="${p.inStock ? "btn-primary" : "bg-bk-line text-bk-muted cursor-not-allowed"} h-12 px-8 text-sm flex-1 sm:flex-none flex items-center justify-center font-bold">
-              ${p.inStock ? "افزودن به سبد" : "ناموجود"}
-            </button>
-          </div>
-
-        </div>
-      </section>
-
-      <section class="max-w-350 mx-auto px-4 sm:px-6 lg:px-8 pb-10 grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
-        <div class="bk-card p-4 sm:p-6">
-          <h2 class="font-fa mb-4 flex items-center gap-x-3"><span class="speed-stripes" aria-hidden="true"></span>مشخصات فنی</h2>
-          <table class="w-full text-sm">
-            <tbody>
-              ${SPEC_ROWS[p.category]
-                .map(
-                  (row) => `<tr class="border-b border-bk-line last:border-0"><th scope="row" class="text-right font-normal text-bk-muted py-3 w-2/5">${row.label}</th><td class="py-3 font-bold">${specHtml(row, p)}</td></tr>`
-                )
-                .join("")}
-            </tbody>
-          </table>
-          <p class="text-[11px] text-bk-muted mt-3">مقدارهای «ثبت نشده» هنوز از منبع معتبر تأیید نشده‌اند و عمداً خالی مانده‌اند.</p>
-        </div>
-
-        <div class="bk-card p-4 sm:p-6">
-          <h2 class="font-fa mb-4 flex items-center gap-x-3"><span class="speed-stripes" aria-hidden="true"></span>سازگاری با موتورسیکلت</h2>
-          ${compatibilityHtml}
-          <a href="./index.html#finder" class="btn-outline h-10 px-4 text-xs mt-4 inline-flex">یابنده‌ی محصول مناسب</a>
-        </div>
-      </section>
-
-      ${
-        related.length
-          ? `<section class="max-w-350 mx-auto px-4 sm:px-6 lg:px-8 pb-16">
-              <h2 class="text-xl font-bold mb-6 flex items-center gap-x-3"><span class="speed-stripes" aria-hidden="true"></span>محصولات مرتبط</h2>
-              <div id="related-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-6">${related.map(productCard).join("")}</div>
-            </section>`
-          : ""
-      }`;
+  function compatibilityHtml() {
+    const matches = bikes.filter((b) => {
+      if (b.verified !== true) return false;
+      return p.category === "tire" ? b.frontTire === p.size || b.rearTire === p.size : p.viscosity && b.oilViscosity === p.viscosity;
+    });
+    return matches.length
+      ? `<ul class="text-sm space-y-2">${matches
+          .map(
+            (b) =>
+              `<li class="border border-bk-line bg-bk-bg p-3"><b>${escapeHtml(b.brand)} ${escapeHtml(b.model)}</b> <span class="ltr-text text-bk-muted">${escapeHtml(b.years)}</span>
+               ${b.source ? `<span class="block text-xs text-bk-muted mt-1">منبع: ${escapeHtml(b.source)}</span>` : ""}</li>`
+          )
+          .join("")}</ul>
+         <p class="text-xs text-bk-muted mt-3">این فهرست فقط از اطلاعات تأییدشده ساخته می‌شود. باز هم پیش از خرید با دفترچه‌ی موتور خود مطابقت دهید.</p>`
+      : `<p class="text-sm leading-7 text-bk-muted">سازگاری این محصول با مدل‌های موتورسیکلت هنوز <b class="text-bk-fg">تأیید و ثبت نشده</b> است و ما چیزی را حدسی اعلام نمی‌کنیم.
+         پیش از خرید، ${p.category === "tire" ? "سایز" : "گرید و استاندارد"} را با دفترچه‌ی راهنمای موتور خود مطابقت دهید یا با پشتیبانی تماس بگیرید.</p>`;
   }
 
-  // دکمه‌های خود صفحه data-p-... دارند تا با دکمه‌ی کارت‌های مرتبط (data-add) قاطی نشوند.
-  // یک شنونده روی کل صفحه (event delegation)؛ بعد از هر تغییر کل صفحه دوباره ساخته می‌شود
+  /* ---------- انتخاب تنوع (فقط وقتی بیش از یکی هست) ---------- */
+  function variantPickerHtml() {
+    if (variants.length < 2) return "";
+    return `
+      <fieldset>
+        <legend class="text-sm font-bold mb-2">انتخاب ${p.category === "tire" ? "سایز" : p.category === "oil" ? "حجم" : "نوع"}</legend>
+        <div class="flex flex-wrap gap-2">
+          ${variants
+            .map(
+              (v) => `
+            <label class="cursor-pointer">
+              <input type="radio" name="variant" value="${v.variantId}" data-p-variant class="peer sr-only" ${v.variantId === variant?.variantId ? "checked" : ""} />
+              <span class="flex flex-col items-center min-w-24 px-3 py-2 border border-bk-line text-sm peer-checked:border-bk-red peer-checked:bg-bk-red/10 peer-focus-visible:outline-2 peer-focus-visible:outline-bk-red ${v.inStock ? "" : "text-bk-muted"}">
+                <span class="ltr-text font-bold">${escapeHtml(v.label)}</span>
+                <span class="text-[11px] ${v.inStock ? "text-bk-muted" : ""}">${v.inStock ? `${formatPrice(v.price)} تومان` : "ناموجود"}</span>
+              </span>
+            </label>`
+            )
+            .join("")}
+        </div>
+      </fieldset>`;
+  }
+
+  /* ---------- قیمت، موجودی، تعداد و افزودن (بدون هیچ عدد موجودی) ---------- */
+  function buyBoxHtml() {
+    const max = p.maxOrderable ?? 0;
+    const canBuy = p.inStock && max > 0;
+    const atCap = qty >= max;
+    return `
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p class="text-2xl font-bold">${formatPrice(p.price)} <span class="text-sm font-normal text-bk-muted">تومان</span></p>
+        ${showCompareAt(p) ? `<s class="text-sm text-bk-muted">${formatPrice(p.compareAtPrice)}</s>` : ""}
+        <span class="text-xs font-bold px-2 py-1 ${canBuy ? "bg-bk-red/20 text-bk-fg border border-bk-red/50" : "bg-bk-bg text-bk-muted border border-bk-line"}">${canBuy ? "موجود" : "ناموجود"}</span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="h-12 w-32 border border-bk-line flex items-center justify-between px-3 ${canBuy ? "" : "opacity-40"}">
+          <button type="button" data-p-qty="1" class="text-lg cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed" aria-label="افزایش تعداد" ${canBuy && !atCap ? "" : "disabled"}>+</button>
+          <span aria-live="polite">${formatPrice(qty)}</span>
+          <button type="button" data-p-qty="-1" class="text-lg cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed" aria-label="کاهش تعداد" ${canBuy && qty > 1 ? "" : "disabled"}>−</button>
+        </div>
+        <button type="button" data-p-add ${canBuy ? "" : "disabled"} class="${canBuy ? "btn-primary" : "bg-bk-line text-bk-muted cursor-not-allowed"} h-12 px-8 text-sm flex-1 sm:flex-none flex items-center justify-center font-bold">
+          ${canBuy ? "افزودن به سبد" : "ناموجود"}
+        </button>
+      </div>
+      <p class="text-xs text-bk-muted min-h-5" aria-live="polite" data-p-note>${escapeHtml(note || (canBuy && atCap && qty > 1 ? "بیشتر از این تعداد قابل سفارش نیست." : ""))}</p>`;
+  }
+
+  function specRowsHtml() {
+    return (SPEC_ROWS[p.category] ?? [])
+      .map((row) => `<tr class="border-b border-bk-line last:border-0"><th scope="row" class="text-right font-normal text-bk-muted py-3 w-2/5">${row.label}</th><td class="py-3 font-bold">${specHtml(row, p)}</td></tr>`)
+      .join("");
+  }
+
+  /* ---------- اسکلت صفحه (یک بار) ---------- */
+  root.innerHTML = `
+    <section class="border-b border-bk-line bg-bk-surface">
+      <nav aria-label="مسیر صفحه" class="max-w-350 mx-auto px-4 sm:px-6 lg:px-8 py-4 text-xs text-bk-muted">
+        <a href="./index.html" class="${link}">خانه</a><span class="mx-2">/</span>
+        ${PAGE[p.category] ? `<a href="${PAGE[p.category]}" class="${link}">${CATEGORY_LABEL[p.category]}</a><span class="mx-2">/</span>` : ""}
+        <span class="text-bk-fg">${escapeHtml(p.name)}</span>
+      </nav>
+    </section>
+
+    <section class="max-w-350 mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12 grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
+      <div class="bk-card relative bg-bk-bg self-start">
+        <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" class="w-full aspect-square object-cover" />
+        ${p.demo ? '<span class="absolute bottom-3 right-3 text-xs text-bk-muted bg-bk-bg/80 px-2 py-1">تصویر و اطلاعات نمونه</span>' : ""}
+      </div>
+
+      <div class="flex flex-col gap-y-5">
+        <div>
+          <p class="text-sm text-bk-muted mb-1">${escapeHtml(p.brand ?? "")}</p>
+          <h1 class="text-2xl sm:text-3xl font-bold leading-10">${escapeHtml(p.name)}</h1>
+          <p class="text-bk-fg font-bold text-xl mt-3"><span class="ltr-text" data-p-spec>${escapeHtml(getSpec(p))}</span></p>
+        </div>
+
+        ${p.demo ? '<p class="text-xs leading-6 text-bk-muted border border-bk-line bg-bk-surface p-3">این محصول نمونه است: نام، برند، قیمت و موجودی واقعی نیستند و فقط برای نمایش ظاهر سایت‌اند.</p>' : ""}
+        ${p.description ? `<p class="text-sm leading-7">${escapeHtml(p.description)}</p>` : ""}
+
+        ${variantPickerHtml()}
+        <div id="buy-box" class="flex flex-col gap-y-4">${buyBoxHtml()}</div>
+      </div>
+    </section>
+
+    <section class="max-w-350 mx-auto px-4 sm:px-6 lg:px-8 pb-10 grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
+      <div class="bk-card p-4 sm:p-6">
+        <h2 class="font-fa mb-4 flex items-center gap-x-3"><span class="speed-stripes" aria-hidden="true"></span>مشخصات فنی</h2>
+        <table class="w-full text-sm"><tbody id="spec-rows">${specRowsHtml()}</tbody></table>
+        <p class="text-[11px] text-bk-muted mt-3">مقدارهای «ثبت نشده» هنوز از منبع معتبر تأیید نشده‌اند و عمداً خالی مانده‌اند.</p>
+      </div>
+
+      <div class="bk-card p-4 sm:p-6">
+        <h2 class="font-fa mb-4 flex items-center gap-x-3"><span class="speed-stripes" aria-hidden="true"></span>سازگاری با موتورسیکلت</h2>
+        <div id="compatibility">${compatibilityHtml()}</div>
+        <a href="./index.html#finder" class="btn-outline h-10 px-4 text-xs mt-4 inline-flex">یابنده‌ی محصول مناسب</a>
+      </div>
+    </section>
+
+    <section id="related" class="hidden max-w-350 mx-auto px-4 sm:px-6 lg:px-8 pb-16">
+      <h2 class="text-xl font-bold mb-6 flex items-center gap-x-3"><span class="speed-stripes" aria-hidden="true"></span>محصولات مرتبط</h2>
+      <div id="related-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-6"></div>
+    </section>`;
+
+  const $ = (id) => document.getElementById(id);
+
+  // فقط بخش خرید دوباره ساخته می‌شود؛ تمرکز صفحه‌کلید روی همان دکمه برمی‌گردد
+  function renderBuyBox() {
+    const focused = document.activeElement?.closest?.("#buy-box [data-p-qty], #buy-box [data-p-add]");
+    const selector = focused ? (focused.dataset.pQty ? `[data-p-qty="${focused.dataset.pQty}"]` : "[data-p-add]") : null;
+    $("buy-box").innerHTML = buyBoxHtml();
+    if (selector) {
+      const el = $("buy-box").querySelector(selector);
+      (el && !el.disabled ? el : $("buy-box").querySelector("[data-p-add]:not([disabled])"))?.focus();
+    }
+  }
+
+  function selectVariant(id) {
+    const next = variants.find((v) => v.variantId === id);
+    if (!next || next === variant) return;
+    variant = next;
+    p = withVariant(product, variant);
+    qty = clampQty(qty, p.maxOrderable);
+    note = "";
+    const params = new URLSearchParams(location.search);
+    params.set("variant", String(variant.variantId));
+    history.replaceState(null, "", `${location.pathname}?${params}`);
+    $("spec-rows").innerHTML = specRowsHtml();
+    $("compatibility").innerHTML = compatibilityHtml();
+    root.querySelector("[data-p-spec]").textContent = getSpec(p);
+    renderBuyBox();
+  }
+
+  // دکمه‌های خود صفحه data-p-... دارند تا با دکمه‌ی کارت‌های مرتبط (data-add) قاطی نشوند
+  root.addEventListener("change", (e) => {
+    if (e.target.matches("[data-p-variant]")) selectVariant(Number(e.target.value));
+  });
   root.addEventListener("click", (e) => {
     const q = e.target.closest("[data-p-qty]");
     if (q) {
-      qty = Math.min(20, Math.max(1, qty + Number(q.dataset.pQty)));
-      return render();
+      qty = clampQty(qty + Number(q.dataset.pQty), p.maxOrderable);
+      note = "";
+      return renderBuyBox();
     }
-    if (e.target.closest("[data-p-add]") && p.inStock) {
-      window.Cart.add({ id: p.id, title: p.name, spec: getSpec(p), price: p.price, image: p.image, qty });
+    if (e.target.closest("[data-p-add]") && p.inStock && p.maxOrderable > 0) {
+      const { added, capped } = window.Cart.add(cartLine(p, variant, getSpec(p)), qty);
+      note = capped
+        ? added > 0
+          ? "فقط بخشی از این تعداد اضافه شد؛ سبد به سقف قابل سفارش این کالا رسیده است."
+          : "این کالا در سبد به سقف قابل سفارش رسیده است."
+        : "";
+      renderBuyBox();
     }
   });
 
-  render();
-  // کارت‌های مرتبط (دکمه‌ی خرید). root ثابت است پس فقط یک بار وصل می‌کنیم
-  attachCardEvents(root, all);
+  /* ---------- محصولات مرتبط: پرفروش‌های همین دسته (اگر نیامد، بخش پنهان می‌ماند) ---------- */
+  const related = [];
+  attachCardEvents($("related-grid"), related);
+  if (PAGE[p.category]) {
+    fetchProducts({ category: p.category, perPage: 5 })
+      .then(({ items }) => {
+        related.push(...items.filter((x) => x.id !== p.id).slice(0, 4));
+        if (!related.length) return;
+        $("related-grid").innerHTML = related.map(productCard).join("");
+        $("related").classList.remove("hidden");
+      })
+      .catch(() => {});
+  }
 }

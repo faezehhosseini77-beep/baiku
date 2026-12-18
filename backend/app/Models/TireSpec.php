@@ -66,8 +66,16 @@ class TireSpec extends Model
      */
     public function displayWidth(): string
     {
-        return $this->isInchSize()
-            ? number_format((float) $this->width, 2, '.', '')
-            : (string) (int) round((float) $this->width);
+        return self::formatWidth($this->width, $this->isInchSize());
+    }
+
+    /**
+     * The same formatting for a raw width value (used where no model is loaded).
+     */
+    public static function formatWidth(string|float|int $width, bool $inch): string
+    {
+        return $inch
+            ? number_format((float) $width, 2, '.', '')
+            : (string) (int) round((float) $width);
     }
 }

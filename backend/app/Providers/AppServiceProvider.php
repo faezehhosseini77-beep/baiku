@@ -2,7 +2,10 @@
 
 namespace App\Providers;
 
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -27,5 +30,10 @@ class AppServiceProvider extends ServiceProvider
         $isTestDatabase = config("database.connections.{$connection}.database") === 'baiku_test';
 
         DB::prohibitDestructiveCommands(! ($this->app->runningUnitTests() && $isTestDatabase));
+
+        // Public API: a fixed number of requests per minute per client IP (429 + Retry-After above it).
+        RateLimiter::for('catalog', fn (Request $request) => Limit::perMinute(
+            max(1, (int) config('catalog.rate_limit_per_minute')),
+        )->by($request->ip()));
     }
 }

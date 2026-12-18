@@ -113,4 +113,12 @@ class Product extends Model
     {
         $query->withMin(['variants as min_price' => fn (Builder $variant) => $variant->where('is_active', true)], 'price');
     }
+
+    /**
+     * Adds in_stock: whether any active variant has stock. The exact quantity is never selected.
+     */
+    public function scopeWithInStock(Builder $query): void
+    {
+        $query->withExists(['variants as in_stock' => fn (Builder $variant) => $variant->where('is_active', true)->where('stock_quantity', '>', 0)]);
+    }
 }

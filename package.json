@@ -9,6 +9,7 @@
     "dev": "npm run css && vite",
     "build": "npm run css && vite build",
     "preview": "vite preview",
+    "test": "node --test --test-timeout=10000 \"tests/frontend/**/*.test.js\"",
     "deploy": "npm run build && gh-pages -d dist"
   },
   "devDependencies": {

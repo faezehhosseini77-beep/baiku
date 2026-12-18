@@ -272,7 +272,8 @@ class ProductQuery
     }
 
     /**
-     * Spec relations for the cards: only the kind's own tables, both when listing all kinds.
+     * Spec relations for the cards: only the kind's own tables (oils also need the
+     * product-level oil spec), all of them when listing every kind.
      *
      * @return array<int, string>
      */
@@ -280,9 +281,9 @@ class ProductQuery
     {
         return match ($kind) {
             CategoryKind::Tire => ['activeVariants.tireSpec'],
-            CategoryKind::Oil => ['activeVariants.oilVariantSpec'],
+            CategoryKind::Oil => ['oilSpec', 'activeVariants.oilVariantSpec'],
             CategoryKind::Part, CategoryKind::Accessory => [],
-            null => ['activeVariants.tireSpec', 'activeVariants.oilVariantSpec'],
+            null => ['oilSpec', 'activeVariants.tireSpec', 'activeVariants.oilVariantSpec'],
         };
     }
 

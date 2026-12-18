@@ -3,6 +3,7 @@
   اگر ظاهر کارت محصول را بخواهید عوض کنید فقط همین فایل را ویرایش کنید.
 */
 import { formatPrice, escapeHtml } from "./utils.js";
+import { cartLine } from "./cart-store.js";
 
 /* ---------- نمایش خوانای مقادیر فنی ---------- */
 export const POSITION = { front: "جلو", rear: "عقب" };
@@ -65,6 +66,7 @@ export function attachCardEvents(container, products) {
     if (!addBtn) return;
     const p = products.find((item) => item.id === addBtn.dataset.add);
     if (!p || !p.inStock) return;
-    window.Cart.add({ id: p.id, title: p.name, spec: getSpec(p), price: p.price, image: p.image });
+    // تنوع اصلی کارت (primary_variant) به سبد می‌رود
+    window.Cart.add(cartLine(p, null, getSpec(p)));
   });
 }

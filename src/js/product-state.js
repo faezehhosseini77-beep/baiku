@@ -1,0 +1,41 @@
+/*
+  product-state.js — منطق صفحه‌ی محصول بدون DOM (با node --test آزموده می‌شود)
+*/
+
+// slug از آدرس: ?id=... (لینک‌های قدیمی و کارت‌ها) یا ?slug=...؛ null یعنی آدرس نامعتبر و بی‌نیاز به درخواست
+export function slugFromUrl(search) {
+  const params = new URLSearchParams(search);
+  const slug = (params.get("slug") ?? params.get("id") ?? "").trim().toLowerCase();
+  return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && slug.length <= 191 ? slug : null;
+}
+
+// شناسه‌ی تنوع از آدرس (?variant=12)
+export function variantIdFromUrl(search) {
+  const n = Number(new URLSearchParams(search).get("variant"));
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
+/*
+  تنوع پیش‌فرض: همانی که در آدرس آمده (اگر هنوز وجود دارد)،
+  وگرنه اولین تنوع موجود، وگرنه اولین تنوع.
+*/
+export function pickVariant(variants, wantedId = null) {
+  if (!variants?.length) return null;
+  return variants.find((v) => v.variantId === wantedId) ?? variants.find((v) => v.inStock) ?? variants[0];
+}
+
+/*
+  محصول با فیلدهای تنوع انتخاب‌شده (قیمت، موجودی، سایز، حجم و ...)
+  تا specs.js، getSpec و سازگاری بدون تغییر کار کنند.
+*/
+export function withVariant(product, variant) {
+  if (!variant) return { ...product, inStock: false, maxOrderable: 0 };
+  const { label, compareAtPrice, ...fields } = variant;
+  return { ...product, ...fields, variantLabel: label, compareAtPrice: compareAtPrice ?? null };
+}
+
+// تعداد انتخابی بین ۱ و سقف قابل سفارش (سقف ۰ یعنی ناموجود: تعداد همان ۱ می‌ماند و دکمه غیرفعال است)
+export const clampQty = (qty, maxOrderable) => Math.min(Math.max(1, Math.floor(Number(qty)) || 1), Math.max(1, maxOrderable ?? 1));
+
+// قیمت قبل از تخفیف فقط وقتی معنی دارد که از قیمت فعلی بیشتر باشد
+export const showCompareAt = (variant) => Boolean(variant?.compareAtPrice && variant.compareAtPrice > variant.price);

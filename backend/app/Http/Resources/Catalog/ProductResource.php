@@ -2,7 +2,6 @@
 
 namespace App\Http\Resources\Catalog;
 
-use App\Models\OilSpec;
 use App\Models\Product;
 use Illuminate\Http\Request;
 
@@ -20,19 +19,15 @@ class ProductResource extends ProductListResource
      */
     public function toArray(Request $request): array
     {
+        // Same fields as the card, but description, specs and oil come before the variants.
+        $card = parent::toArray($request);
+        unset($card['oil']);
+
         return [
-            ...parent::toArray($request),
+            ...$card,
             'description' => $this->description,
             'specs' => $this->specs,
-            'oil' => $this->whenLoaded('oilSpec', fn (OilSpec $spec) => [
-                'engine_type' => $spec->engine_type->value,
-                'engine_type_label' => $spec->engine_type->label(),
-                'viscosity' => $spec->viscosity,
-                'api_grade' => $spec->api_grade,
-                'jaso_grade' => $spec->jaso_grade,
-                'base_type' => $spec->base_type->value,
-                'base_type_label' => $spec->base_type->label(),
-            ]),
+            'oil' => $this->oilSpecArray(),
             'variants' => VariantResource::collection($this->whenLoaded('activeVariants')),
         ];
     }

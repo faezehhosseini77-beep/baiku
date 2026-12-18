@@ -10,16 +10,16 @@
     1) آیکن سبد خرید:  data-open="cart"
     2) آیکن حساب کاربری: data-open="login"
     3) اضافه کردن محصول از هر جای کد:
-       window.Cart.add({ id, title, spec, price, image })
+       window.Cart.add({ id, variantId, title, spec, price, image, maxOrderable }, qty)
+       (منطق سبد و سازگاری با سبدهای قدیمی در cart-store.js است)
 */
 import { formatPrice, escapeHtml } from "./utils.js";
-
-const STORAGE_KEY = "baiku-cart";
+import { STORAGE_KEY, addItem, capOf, cartCount, cartTotal, changeQty, parseCart, removeItem } from "./cart-store.js";
 
 /* ---------- وضعیت سبد (از localStorage خوانده می‌شود تا بعد از رفرش بماند) ---------- */
 let items = [];
 try {
-  items = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+  items = parseCart(localStorage.getItem(STORAGE_KEY));
 } catch (e) {
   items = [];
 }
@@ -155,7 +155,7 @@ function render() {
           <div class="flex items-end justify-between gap-x-2">
             <span class="font-bold text-[13px] text-bk-fg">${formatPrice(it.price)} تومان</span>
             <div class="w-20 h-7 border border-bk-line flex items-center justify-between px-2 text-[13px]">
-              <button type="button" data-plus="${i}" class="cursor-pointer" aria-label="افزایش">+</button>
+              <button type="button" data-plus="${i}" class="cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed" aria-label="افزایش" ${it.qty >= capOf(it) ? 'disabled title="بیشتر از این تعداد قابل سفارش نیست"' : ""}>+</button>
               <span>${formatPrice(it.qty)}</span>
               <button type="button" data-minus="${i}" class="cursor-pointer" aria-label="کاهش">−</button>
             </div>
@@ -166,10 +166,10 @@ function render() {
       .join("");
   }
 
-  totalEl.textContent = formatPrice(items.reduce((sum, it) => sum + it.price * it.qty, 0));
+  totalEl.textContent = formatPrice(cartTotal(items));
 
   // شمارنده‌ی روی آیکن سبد (مجموع تعداد کالاها)
-  const count = items.reduce((sum, it) => sum + it.qty, 0);
+  const count = cartCount(items);
   document.querySelectorAll("[data-cart-count]").forEach((badge) => {
     badge.textContent = formatPrice(count);
     badge.classList.toggle("hidden", count === 0);
@@ -184,24 +184,25 @@ function render() {
 itemsBox.addEventListener("click", (e) => {
   const btn = e.target.closest("button");
   if (!btn) return;
-  if (btn.dataset.plus !== undefined) items[btn.dataset.plus].qty++;
-  else if (btn.dataset.minus !== undefined) {
-    const it = items[btn.dataset.minus];
-    if (it.qty > 1) it.qty--;
-  } else if (btn.dataset.remove !== undefined) items.splice(btn.dataset.remove, 1);
+  if (btn.dataset.plus !== undefined) items = changeQty(items, Number(btn.dataset.plus), 1);
+  else if (btn.dataset.minus !== undefined) items = changeQty(items, Number(btn.dataset.minus), -1);
+  else if (btn.dataset.remove !== undefined) items = removeItem(items, Number(btn.dataset.remove));
   else return;
   render();
 });
 
 /* ---------- API عمومی: window.Cart ---------- */
 window.Cart = {
-  add(product) {
-    const qty = Number(product.qty) || 1;
-    const found = items.find((it) => it.id === product.id); // اگر قبلاً بوده فقط تعدادش زیاد شود
-    if (found) found.qty += qty;
-    else items.push({ ...product, qty });
+  /*
+    هر تنوع یک ردیف؛ اگر قبلاً بوده فقط تعدادش (تا سقف قابل سفارش) زیاد می‌شود.
+    برمی‌گرداند { added, capped } تا صفحه بتواند پیام «به سقف رسید» نشان دهد.
+  */
+  add(product, qty = product.qty ?? 1) {
+    const result = addItem(items, product, qty);
+    items = result.items;
     render();
     open("cart");
+    return { added: result.added, capped: result.capped };
   },
   open: () => open("cart"),
   items: () => items.map((it) => ({ ...it })), // کپی از سبد (برای صفحه‌ی checkout)

@@ -236,6 +236,36 @@ class ProductIndexTest extends TestCase
         }
     }
 
+    public function test_oil_cards_carry_the_product_level_oil_spec(): void
+    {
+        $oils = collect(CatalogSeeder::load('oils'))->keyBy('id');
+
+        foreach (['category=oils&per_page=48', 'per_page=48'] as $query) {
+            foreach ($this->cards($query) as $slug => $card) {
+                if ($card['kind'] !== 'oil') {
+                    $this->assertArrayNotHasKey('oil', $card, "{$query}: {$slug}");
+
+                    continue;
+                }
+
+                $item = $oils[$slug];
+                $this->assertSame([
+                    'engine_type' => $item['oilType'],
+                    'engine_type_label' => $item['oilType'],
+                    'viscosity' => $item['viscosity'],
+                    'api_grade' => $item['api'],
+                    'jaso_grade' => $item['jaso'],
+                    'base_type' => $item['base'],
+                ], array_diff_key($card['oil'], ['base_type_label' => true]), "{$query}: {$slug}");
+                $this->assertSame($item['volume'], $card['primary_variant']['oil']['volume']);
+            }
+        }
+
+        foreach ($this->cards('category=tires') as $slug => $card) {
+            $this->assertArrayNotHasKey('oil', $card, $slug);
+        }
+    }
+
     /* ---------- search ---------- */
 
     public function test_search_follows_the_frontend_rules(): void
@@ -332,11 +362,13 @@ class ProductIndexTest extends TestCase
         $large = $this->queriesFor('/api/v1/products?per_page=48');
         $tires = $this->queriesFor('/api/v1/products?category=tires&per_page=48&filter[rim]=17');
 
-        // count, page, category, brand, matching variants, tire specs, oil variant specs
-        $this->assertSame(7, $small);
+        // count, page, category, brand, oil specs, matching variants, tire specs, oil variant specs
+        $this->assertSame(8, $small);
         $this->assertSame($small, $large);
-        // + category lookup and its children; - oil variant specs
+        // + category lookup and its children; - oil specs and oil variant specs
         $this->assertLessThanOrEqual(8, $tires);
+        // + category lookup and its children; - tire specs
+        $this->assertLessThanOrEqual(9, $this->queriesFor('/api/v1/products?category=oils&per_page=48'));
     }
 
     /* ---------- helpers ---------- */

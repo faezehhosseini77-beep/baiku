@@ -1,83 +1,27 @@
 /*
-  search.js — جستجوی هوشمند سراسری (نوار جستجوی هدر در همه‌ی صفحه‌ها)
+  search.js — جستجوی سراسری (نوار جستجوی هدر در همه‌ی صفحه‌ها)، متصل به API کاتالوگ
 
   کارهایی که انجام می‌دهد:
-    1. هنگام تایپ، پیشنهاد نشان می‌دهد (مقدار فنی مثل سایز و گرید + محصول‌ها)
-    2. ارقام فارسی را به انگلیسی تبدیل می‌کند:  «۹۰/۹۰-۱۷» = «90/90-17»
-    3. فرمت‌های مختلف را یکی می‌داند:          «10w40» = «10W-40»
+    1. هنگام تایپ (حداقل ۲ نویسه، ۳۰۰ میلی‌ثانیه بعد از آخرین تایپ) از GET /products?q=...&per_page=6
+       پیشنهاد می‌گیرد: محصول‌ها + سایز/گریدهایی که در همان نتیجه‌ها هست
+    2. هر درخواست تازه درخواست قبلی را لغو می‌کند (search-state.js)
+    3. ارقام فارسی و فرمت‌های مختلف را سرور یکی می‌داند: «۹۰/۹۰-۱۷» = «90/90-17»، «10w40» = «10W-40»
     4. با کلیدهای ↑ ↓ Enter Esc هم کار می‌کند
     5. Enter بدون انتخاب پیشنهاد، به صفحه‌ی دسته‌ای می‌رود که نتیجه‌ی بیشتری دارد
-
-  داده از همان tires.js و oils.js می‌آید؛ چیزی ساختگی به آن اضافه نمی‌شود.
 */
-import { tires } from "../data/tires.js";
-import { oils } from "../data/oils.js";
-import { normalizeText, compactText, formatPrice, escapeHtml } from "./utils.js";
+import { fetchProducts } from "./api.js";
+import { formatPrice, escapeHtml } from "./utils.js";
 import { getSpec } from "./product-card.js";
+import { describeError } from "./ui/load-state.js";
+import { PAGE, SUGGEST_PER_PAGE, createSuggester, routeFor, searchable, summarize } from "./search-state.js";
 
-const PAGE = { tire: "./tires.html", oil: "./oils.html" };
 const LABEL = { tire: "لاستیک", oil: "روغن موتور" };
 
-/* ---------- ساخت ایندکس جستجو (یک بار، هنگام بارگذاری) ---------- */
-// متنی که جستجو روی آن انجام می‌شود: نام، برند، مشخصات فنی و برچسب فارسی
-function haystackOf(p) {
-  const parts =
-    p.category === "tire"
-      ? [p.name, p.brand, p.size, p.width, p.aspect, `رینگ ${p.rim}`, "لاستیک"]
-      : [p.name, p.brand, p.oilType, p.viscosity, p.api && `API ${p.api}`, p.jaso && `JASO ${p.jaso}`, p.volume, "روغن موتور"];
-  return normalizeText(parts.filter((x) => x !== null && x !== undefined).join(" "));
-}
-
-const index = [...tires, ...oils].map((p) => {
-  const hay = haystackOf(p);
-  return { p, hay, hayCompact: compactText(hay), specCompact: compactText(normalizeText(p.size || p.viscosity || "")) };
-});
-
-// مقدارهای فنی یکتا برای پیشنهاد سریع: سایز لاستیک‌ها و گریدهای روغن
-const techValues = [
-  ...new Set(tires.map((p) => p.size)),
-  ...new Set(oils.map((p) => p.viscosity).filter(Boolean)),
-].map((value) => ({
-  value,
-  category: /W-/i.test(value) ? "oil" : "tire",
-  compact: compactText(normalizeText(value)),
-}));
-
-/* ---------- جستجو و امتیازدهی ---------- */
-function search(rawQuery) {
-  const q = normalizeText(rawQuery);
-  if (!q) return { products: [], tech: [], counts: { tire: 0, oil: 0 } };
-  const words = q.split(" ");
-  const qCompact = compactText(q);
-
-  const found = [];
-  for (const item of index) {
-    // همه‌ی کلمه‌ها باید پیدا شوند (کلمه‌ی ۳ حرفی به بالا به‌صورت فشرده هم چک می‌شود)
-    const ok = words.every((w) => {
-      if (item.hay.includes(w)) return true;
-      const c = compactText(w);
-      return c.length >= 3 && item.hayCompact.includes(c);
-    });
-    if (!ok) continue;
-
-    let score = 1;
-    if (item.specCompact === qCompact) score += 20; // دقیقاً همان سایز / گرید
-    else if (qCompact.length >= 3 && item.specCompact.includes(qCompact)) score += 10;
-    if (normalizeText(item.p.name).startsWith(q)) score += 5;
-    if (normalizeText(item.p.brand).includes(q)) score += 3;
-    if (item.p.inStock) score += 2; // موجودها بالاتر
-    found.push({ ...item, score });
-  }
-  found.sort((a, b) => b.score - a.score || b.p.sales - a.p.sales);
-
-  const counts = { tire: 0, oil: 0 };
-  found.forEach((f) => counts[f.p.category]++);
-
-  // پیشنهاد مقدار فنی (فقط وقتی حداقل ۲ نویسه تایپ شده)
-  const tech = qCompact.length >= 2 ? techValues.filter((t) => t.compact.includes(qCompact)).slice(0, 4) : [];
-
-  return { products: found.slice(0, 5).map((f) => f.p), tech, counts };
-}
+// مثال‌های ثابت وقتی هنوز چیزی تایپ نشده
+const EXAMPLES = [
+  { value: "90/90-17", category: "tire" },
+  { value: "10W-40", category: "oil" },
+];
 
 /* ---------- ساخت HTML پیشنهادها ---------- */
 const row = (href, inner) =>
@@ -90,7 +34,7 @@ function productRow(p) {
     `<img src="${escapeHtml(p.image)}" alt="" class="w-11 h-11 object-cover bg-bk-bg shrink-0" />
      <span class="min-w-0 flex-1">
        <span class="block text-sm font-bold truncate">${escapeHtml(p.name)}</span>
-       <span class="block text-xs text-bk-muted"><span class="ltr-text text-bk-fg">${escapeHtml(getSpec(p))}</span> · ${escapeHtml(p.brand)}</span>
+       <span class="block text-xs text-bk-muted"><span class="ltr-text text-bk-fg">${escapeHtml(getSpec(p))}</span>${p.brand ? ` · ${escapeHtml(p.brand)}` : ""}</span>
      </span>
      <span class="text-xs text-bk-muted shrink-0">${formatPrice(p.price)} تومان</span>`
   );
@@ -104,36 +48,31 @@ function techRow(t) {
   );
 }
 
-function render(box, rawQuery) {
-  const q = normalizeText(rawQuery);
+const hint = (text) => `<p class="px-3 py-4 text-sm text-bk-muted">${text}</p>`;
 
-  // هنوز چیزی تایپ نشده: چند مثال از خود داده‌ها
-  if (!q) {
-    const examples = [techValues.find((t) => t.category === "tire"), techValues.find((t) => t.category === "oil")].filter(Boolean);
-    box.innerHTML = `<p class="px-3 pt-3 text-xs text-bk-muted">مثلاً این‌ها را امتحان کنید:</p>${examples.map(techRow).join("")}`;
-    return;
-  }
+function examplesHtml() {
+  return `<p class="px-3 pt-3 text-xs text-bk-muted">حداقل ۲ حرف بنویسید؛ مثلاً این‌ها را امتحان کنید:</p>${EXAMPLES.map(techRow).join("")}`;
+}
 
-  const { products, tech, counts } = search(rawQuery);
-  if (!products.length && !tech.length) {
-    box.innerHTML = `<p class="px-3 py-4 text-sm text-bk-muted">محصولی برای «${escapeHtml(rawQuery)}» پیدا نشد. سایز یا گرید را به شکل دیگری بنویسید (مثلاً <span class="ltr-text">90/90-17</span> یا <span class="ltr-text">10W-40</span>).</p>`;
-    return;
+function resultsHtml(rawQuery, { items, total }) {
+  const { products, tech, kinds } = summarize(items, rawQuery);
+  if (!products.length) {
+    return hint(`محصولی برای «${escapeHtml(rawQuery)}» پیدا نشد. سایز یا گرید را به شکل دیگری بنویسید (مثلاً <span class="ltr-text">90/90-17</span> یا <span class="ltr-text">10W-40</span>).`);
   }
 
   let html = "";
   if (tech.length) html += `<p class="px-3 pt-3 text-[11px] text-bk-muted">مشخصات فنی</p>${tech.map(techRow).join("")}`;
-  if (products.length) html += `<p class="px-3 pt-3 text-[11px] text-bk-muted">محصولات</p>${products.map(productRow).join("")}`;
+  html += `<p class="px-3 pt-3 text-[11px] text-bk-muted">محصولات${total > products.length ? ` (${formatPrice(products.length)} از ${formatPrice(total)})` : ""}</p>${products.map(productRow).join("")}`;
 
-  // لینک «همه‌ی نتایج» برای هر دسته‌ای که نتیجه دارد
-  const more = ["tire", "oil"]
-    .filter((c) => counts[c] > 0)
+  // لینک «همه‌ی نتایج» برای هر دسته‌ای که در نتیجه‌ها هست
+  const more = kinds
     .map(
       (c) =>
-        `<a href="${PAGE[c]}?q=${encodeURIComponent(rawQuery)}" data-sug class="flex-1 text-center text-xs py-2.5 border border-bk-line hover:border-bk-red data-[active=true]:border-bk-red">همه‌ی نتایج ${LABEL[c]} (${formatPrice(counts[c])})</a>`
+        `<a href="${PAGE[c]}?q=${encodeURIComponent(rawQuery.trim())}" data-sug class="flex-1 text-center text-xs py-2.5 border border-bk-line hover:border-bk-red data-[active=true]:border-bk-red">همه‌ی نتایج ${LABEL[c]}</a>`
     )
     .join("");
-  html += `<div class="flex gap-x-2 p-3 border-t border-bk-line mt-2">${more}</div>`;
-  box.innerHTML = html;
+  if (more) html += `<div class="flex gap-x-2 p-3 border-t border-bk-line mt-2">${more}</div>`;
+  return html;
 }
 
 /* ---------- اتصال به نوار جستجوی هدر ---------- */
@@ -147,14 +86,48 @@ export function initSearch() {
 
   let active = -1; // شماره‌ی پیشنهاد انتخاب‌شده با کیبورد
   const items = () => [...box.querySelectorAll("[data-sug]")];
+  let last = null; // آخرین نتیجه‌ی آماده: { query, html }
 
-  function open() {
-    render(box, input.value);
-    box.classList.remove("hidden");
-    input.setAttribute("aria-expanded", "true");
+  function show(html) {
+    box.innerHTML = html;
     active = -1;
   }
+
+  const suggester = createSuggester({
+    fetch: (query, signal) => fetchProducts({ query, perPage: SUGGEST_PER_PAGE }, { signal }),
+    onState(state) {
+      box.setAttribute("aria-busy", state.status === "loading" ? "true" : "false");
+      if (state.status === "idle") show(examplesHtml());
+      else if (state.status === "loading") {
+        // نتیجه‌ی قبلی تا رسیدن پاسخ تازه می‌ماند تا منو پرش نکند
+        if (!last) show(hint("در حال جستجو…"));
+      } else if (state.status === "ready") {
+        last = { query: state.query, html: resultsHtml(input.value, state.data) };
+        show(last.html);
+      } else {
+        last = null;
+        const info = describeError(state.error);
+        show(hint(state.error?.kind === "rate_limited" ? "تعداد درخواست‌ها زیاد شد؛ چند لحظه بعد دوباره امتحان کنید." : escapeHtml(info.title)));
+      }
+    },
+  });
+
+  // باز کردن منو؛ اگر نتیجه‌ی همین متن را داریم دوباره درخواست نمی‌رود
+  function open() {
+    box.classList.remove("hidden");
+    input.setAttribute("aria-expanded", "true");
+    const query = searchable(input.value);
+    if (!query) {
+      last = null;
+      suggester.input(input.value);
+    } else if (last?.query === query) {
+      show(last.html);
+    } else {
+      suggester.input(input.value);
+    }
+  }
   function close() {
+    suggester.cancel();
     box.classList.add("hidden");
     input.setAttribute("aria-expanded", "false");
     active = -1;
@@ -195,23 +168,21 @@ export function initSearch() {
     }
   });
 
-  // Enter: اگر پیشنهادی انتخاب شده باشد همان؛ وگرنه صفحه‌ی دسته‌ای با نتیجه‌ی بیشتر
-  form.addEventListener("submit", (e) => {
+  // Enter: اگر پیشنهادی انتخاب شده باشد همان؛ وگرنه صفحه‌ی دسته‌ای با نتیجه‌ی بیشتر (بدون انتظار برای debounce)
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const list = items();
     if (active >= 0 && list[active]) {
       location.href = list[active].getAttribute("href");
       return;
     }
-    const raw = input.value.trim();
-    if (!raw) return;
-    const { counts } = search(raw);
-    if (counts.tire === 0 && counts.oil === 0) {
-      open(); // پیام «پیدا نشد» نشان داده می‌شود
-      return;
-    }
-    const category = counts.tire >= counts.oil ? "tire" : "oil";
-    location.href = `${PAGE[category]}?q=${encodeURIComponent(raw)}`;
+    const raw = input.value;
+    box.classList.remove("hidden");
+    input.setAttribute("aria-expanded", "true");
+    const data = await suggester.flush(raw);
+    if (!data) return; // متن کوتاه، خطا یا لغو: همان پیام منو نمایش داده می‌شود
+    const href = routeFor(data.items, raw);
+    if (href) location.href = href; // وگرنه پیام «پیدا نشد» در منو هست
   });
 
   // کلیک بیرون از نوار: بستن لیست پیشنهاد

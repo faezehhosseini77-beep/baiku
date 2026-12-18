@@ -12,8 +12,11 @@ abstract class TestCase extends BaseTestCase
      * The only database settings tests are ever allowed to use.
      */
     protected const TEST_ENVIRONMENT = 'testing';
+
     protected const TEST_DRIVER = 'mysql';
+
     protected const TEST_DATABASE = 'baiku_test';
+
     protected const TEST_USERNAME = 'baiku_tester';
 
     /**

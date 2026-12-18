@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>حالت‌های بارگذاری (فقط توسعه) | BAIKU</title>
+    <link rel="stylesheet" href="../src/css/output.css" />
+  </head>
+  <!--
+    فقط برای توسعه: npm run dev و بعد /baiku/dev/ui-states.html
+    این صفحه در vite.config.js ثبت نشده، پس در build (dist) نیست.
+    درخواست‌ها واقعی‌اند (همان api.js) ولی پاسخ‌ها ساختگی‌اند؛ هیچ سروری صدا زده نمی‌شود.
+  -->
+  <body class="overflow-x-hidden font-sans">
+    <main class="max-w-350 mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-10">
+      <h1 class="text-xl font-bold">حالت‌های بارگذاری، خطا و ۴۲۹</h1>
+      <section data-demo="loading"></section>
+      <section data-demo="network"></section>
+      <section data-demo="rate-limited"></section>
+      <section data-demo="server"></section>
+      <section data-demo="rate-limited-forever"></section>
+      <section data-demo="not-found"></section>
+    </main>
+    <script type="module" src="./ui-states.js"></script>
+  </body>
+</html>

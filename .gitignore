@@ -5,6 +5,7 @@ src/css/output.css
 .env
 .env.*
 !.env.example
+!.env.testing.example
 
 .DS_Store
 Thumbs.db

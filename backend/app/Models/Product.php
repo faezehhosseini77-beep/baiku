@@ -97,12 +97,13 @@ class Product extends Model
     }
 
     /**
-     * Products a customer may see: active product, active category, at least one active variant.
+     * Products a customer may see: active product, visible category (Category::visible),
+     * at least one active variant.
      */
     public function scopeVisible(Builder $query): void
     {
         $query->where('is_active', true)
-            ->whereHas('category', fn (Builder $category) => $category->where('is_active', true))
+            ->whereHas('category', fn (Builder $category) => $category->visible())
             ->whereHas('variants', fn (Builder $variant) => $variant->where('is_active', true));
     }
 

@@ -23,6 +23,7 @@ class CategoryResource extends JsonResource
             'kind' => $this->kind->value,
             'kind_label' => $this->kind->label(),
             'sort_order' => $this->sort_order,
+            'children' => self::collection($this->whenLoaded('children')),
         ];
     }
 }

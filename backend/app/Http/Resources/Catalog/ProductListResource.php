@@ -13,6 +13,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * - price: min_price (Product::withMinActivePrice or the filtered minimum)
  * - in_stock: Product::withInStock
  * - kind, category, brand, primary_variant: eager-loaded relations
+ * - oil: product-level oil spec, when oilSpec is loaded and the product has one
  *
  * @mixin Product
  */
@@ -36,6 +37,27 @@ class ProductListResource extends JsonResource
             'is_demo' => $this->is_demo,
             'added_at' => $this->created_at?->toDateString(),
             'primary_variant' => VariantResource::make($this->whenLoaded('primaryVariant')),
+            'oil' => $this->oilSpecArray(),
         ];
+    }
+
+    /**
+     * The product-level oil spec; left out when not loaded or when the product has none
+     * (a tire in a mixed listing never carries "oil": null).
+     */
+    protected function oilSpecArray(): mixed
+    {
+        return $this->when(
+            $this->relationLoaded('oilSpec') && $this->oilSpec !== null,
+            fn () => [
+                'engine_type' => $this->oilSpec->engine_type->value,
+                'engine_type_label' => $this->oilSpec->engine_type->label(),
+                'viscosity' => $this->oilSpec->viscosity,
+                'api_grade' => $this->oilSpec->api_grade,
+                'jaso_grade' => $this->oilSpec->jaso_grade,
+                'base_type' => $this->oilSpec->base_type->value,
+                'base_type_label' => $this->oilSpec->base_type->label(),
+            ],
+        );
     }
 }

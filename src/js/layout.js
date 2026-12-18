@@ -65,9 +65,21 @@ const header = `
       <button type="button" id="search-toggle" class="${iconBtn}" aria-label="جستجو" aria-expanded="false" aria-controls="search-bar">
         <svg ${svgAttrs}><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
       </button>
-      <button type="button" data-open="login" class="${iconBtn}" aria-label="حساب کاربری">
-        <svg ${svgAttrs}><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
-      </button>
+      <!-- حساب کاربری: مهمان → پنجره‌ی ورود؛ واردشده → نام و منوی خروج (panels.js) -->
+      <div class="relative" id="account">
+        <button type="button" data-open="login" id="account-toggle" class="${iconBtn}" aria-label="ورود یا ثبت‌نام" aria-haspopup="dialog">
+          <svg ${svgAttrs}><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+          <span data-account-name class="hidden"></span>
+        </button>
+        <div id="account-menu" role="menu" aria-label="حساب کاربری" class="hidden absolute top-full left-0 mt-1 z-50 w-56 bg-bk-surface border border-bk-line shadow-2xl text-right">
+          <div class="px-4 py-3 border-b border-bk-line">
+            <p data-account-fullname class="font-bold text-sm truncate"></p>
+            <p data-account-email dir="ltr" class="text-[11px] text-bk-muted truncate text-right"></p>
+          </div>
+          <button type="button" id="account-logout" role="menuitem" class="w-full px-4 h-11 text-sm text-right hover:bg-bk-red hover:text-white transition cursor-pointer disabled:opacity-50 disabled:cursor-wait">خروج از حساب</button>
+          <p id="account-error" role="alert" class="hidden px-4 pb-3 text-[11px] text-bk-red"></p>
+        </div>
+      </div>
       <button type="button" data-open="cart" class="relative ${iconBtn}" aria-label="سبد خرید">
         <svg ${svgAttrs}><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 11.4a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.5L21 7H6"/></svg>
         <span data-cart-count class="hidden absolute top-0 left-0 min-w-4.5 h-4.5 px-1 bg-bk-red text-white text-[10px] font-bold leading-4.5 text-center">0</span>

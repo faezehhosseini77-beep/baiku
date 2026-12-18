@@ -4,6 +4,7 @@
   - آدرس پایه از VITE_API_BASE می‌آید (پیش‌فرض /api/v1). در توسعه پراکسی Vite آن را به لاراول می‌فرستد.
   - هر خطا یک ApiError با kind مشخص است تا UI بتواند پیام درست نشان دهد:
       network | timeout | aborted | not_found | validation | rate_limited | server | http
+      و برای مسیرهای حساب کاربری: unauthenticated (۴۰۱) | forbidden (۴۰۳) | csrf (۴۱۹)
   - rate_limited (پاسخ ۴۲۹) مقدار retryAfter را به ثانیه دارد (از هدر Retry-After).
   - خروجی توابع fetch* از قبل با mappers.js به شکل داده‌ی فعلی فرانت درآمده است.
 */
@@ -45,11 +46,31 @@ export function apiUrl(path, query = "", base = API_BASE) {
   return `${base}${path.startsWith("/") ? path : `/${path}`}${q ? `?${q}` : ""}`;
 }
 
+/* ---------- تبدیل پاسخ ناموفق به ApiError ---------- */
+export function errorFromResponse(status, body, headers) {
+  const message = body?.message || `HTTP ${status}`;
+
+  if (status === 401) return new ApiError("unauthenticated", message, { status });
+  if (status === 403) return new ApiError("forbidden", message, { status });
+  if (status === 404) return new ApiError("not_found", message, { status });
+  if (status === 419) return new ApiError("csrf", message, { status });
+  if (status === 422) return new ApiError("validation", message, { status, errors: body?.errors ?? {} });
+  if (status === 429) {
+    return new ApiError("rate_limited", message, { status, retryAfter: parseRetryAfter(headers?.get?.("Retry-After")) });
+  }
+  if (status >= 500) return new ApiError("server", message, { status });
+  return new ApiError("http", message, { status });
+}
+
 /*
-  درخواست GET با timeout و امکان لغو (signal).
-  options: { query, signal, timeoutMs, fetchImpl, base }
+  یک درخواست با timeout و امکان لغو (signal).
+  options: { method, query, body (شیء → JSON), headers, credentials, signal, timeoutMs, fetchImpl, base }
+  پاسخ موفق بدون بدنه (مثل ۲۰۴) مقدار null برمی‌گرداند.
 */
-export async function apiGet(path, { query = "", signal, timeoutMs = DEFAULT_TIMEOUT_MS, fetchImpl = globalThis.fetch, base = API_BASE } = {}) {
+export async function apiRequest(
+  path,
+  { method = "GET", query = "", body, headers = {}, credentials, signal, timeoutMs = DEFAULT_TIMEOUT_MS, fetchImpl = globalThis.fetch, base = API_BASE } = {}
+) {
   if (signal?.aborted) throw new ApiError("aborted", "درخواست لغو شد.");
 
   const controller = new AbortController();
@@ -62,12 +83,16 @@ export async function apiGet(path, { query = "", signal, timeoutMs = DEFAULT_TIM
 
   signal?.addEventListener("abort", onAbort, { once: true });
 
+  const init = { method, headers: { Accept: "application/json", ...headers }, signal: controller.signal };
+  if (body !== undefined) {
+    init.headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(body);
+  }
+  if (credentials) init.credentials = credentials;
+
   let response;
   try {
-    response = await fetchImpl(apiUrl(path, query, base), {
-      headers: { Accept: "application/json" },
-      signal: controller.signal,
-    });
+    response = await fetchImpl(apiUrl(path, query, base), init);
   } catch (error) {
     if (timedOut) throw new ApiError("timeout", "پاسخ سرور طول کشید.");
     if (signal?.aborted) throw new ApiError("aborted", "درخواست لغو شد.");
@@ -77,25 +102,20 @@ export async function apiGet(path, { query = "", signal, timeoutMs = DEFAULT_TIM
     signal?.removeEventListener("abort", onAbort);
   }
 
-  let body = null;
+  let data = null;
   try {
-    body = await response.json();
+    data = await response.json();
   } catch {
-    body = null;
+    data = null;
   }
 
-  if (response.ok) return body;
+  if (response.ok) return data;
+  throw errorFromResponse(response.status, data, response.headers);
+}
 
-  const message = body?.message || `HTTP ${response.status}`;
-  const status = response.status;
-
-  if (status === 404) throw new ApiError("not_found", message, { status });
-  if (status === 422) throw new ApiError("validation", message, { status, errors: body?.errors ?? {} });
-  if (status === 429) {
-    throw new ApiError("rate_limited", message, { status, retryAfter: parseRetryAfter(response.headers.get("Retry-After")) });
-  }
-  if (status >= 500) throw new ApiError("server", message, { status });
-  throw new ApiError("http", message, { status });
+// درخواست GET کاتالوگ (همان رفتار قبلی: بدون credentials صریح)
+export function apiGet(path, options = {}) {
+  return apiRequest(path, { ...options, method: "GET" });
 }
 
 /* ---------- مسیرهای کاتالوگ ---------- */

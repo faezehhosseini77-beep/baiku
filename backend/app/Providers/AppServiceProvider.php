@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -34,6 +35,16 @@ class AppServiceProvider extends ServiceProvider
         // Public API: a fixed number of requests per minute per client IP (429 + Retry-After above it).
         RateLimiter::for('catalog', fn (Request $request) => Limit::perMinute(
             max(1, (int) config('catalog.rate_limit_per_minute')),
+        )->by($request->ip()));
+
+        // Sign-in: a few attempts per minute for one email from one IP (guessing passwords),
+        // and a few sign-ups per hour from one IP (mass account creation).
+        RateLimiter::for('login', fn (Request $request) => Limit::perMinute(
+            max(1, (int) config('auth.rate_limits.login_per_minute')),
+        )->by(Str::lower(trim((string) $request->input('email'))).'|'.$request->ip()));
+
+        RateLimiter::for('register', fn (Request $request) => Limit::perHour(
+            max(1, (int) config('auth.rate_limits.register_per_hour')),
         )->by($request->ip()));
     }
 }

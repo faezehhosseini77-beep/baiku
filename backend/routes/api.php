@@ -1,19 +1,33 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\ProductController;
+use App\Http\Middleware\RequireSpaSession;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('v1')->middleware('throttle:catalog')->name('api.v1.')->group(function () {
-    Route::get('/health', function () {
-        return response()->json([
-            'status' => 'ok',
-            'app' => config('app.name'),
-        ]);
-    })->name('health');
+Route::prefix('v1')->name('api.v1.')->group(function () {
+    // Public catalog: 60 requests per minute per IP.
+    Route::middleware('throttle:catalog')->group(function () {
+        Route::get('/health', function () {
+            return response()->json([
+                'status' => 'ok',
+                'app' => config('app.name'),
+            ]);
+        })->name('health');
 
-    Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
-    Route::get('/categories/{slug}/filters', [CategoryController::class, 'filters'])->name('categories.filters');
-    Route::get('/products', [ProductController::class, 'index'])->name('products.index');
-    Route::get('/products/{slug}', [ProductController::class, 'show'])->name('products.show');
+        Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
+        Route::get('/categories/{slug}/filters', [CategoryController::class, 'filters'])->name('categories.filters');
+        Route::get('/products', [ProductController::class, 'index'])->name('products.index');
+        Route::get('/products/{slug}', [ProductController::class, 'show'])->name('products.show');
+    });
+
+    // Sign-in (Sanctum SPA): only for the site's own origin, which has a session and CSRF protection.
+    Route::prefix('auth')->name('auth.')->middleware(RequireSpaSession::class)->group(function () {
+        Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register')->name('register');
+        Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login')->name('login');
+        Route::post('/logout', [AuthController::class, 'logout'])->middleware(['auth:sanctum', 'throttle:catalog'])->name('logout');
+    });
+
+    Route::get('/me', [AuthController::class, 'me'])->middleware(['auth:sanctum', 'throttle:catalog'])->name('me');
 });

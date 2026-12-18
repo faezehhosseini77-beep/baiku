@@ -1,183 +1,281 @@
 /*
-  listing.js — موتور مشترک صفحه‌های لیست محصول (لاستیک و روغن) با فیلتر، جستجو و مرتب‌سازی
+  listing.js — موتور مشترک صفحه‌های فهرست محصول (لاستیک و روغن)، متصل به API کاتالوگ
 
   چطور کار می‌کند؟
-    1) از روی «groups» (تعریف‌شده در tires-page.js / oils-page.js) فیلترهای چک‌باکسی ساخته می‌شود.
-       گزینه‌های هر فیلتر از خود داده‌ها خوانده می‌شود، یعنی فقط مقدارهایی که واقعاً در کاتالوگ هستند
-       دیده می‌شوند و هیچ سایز یا گریدی از خودمان اضافه نمی‌شود.
-    2) با هر تغییر (چک‌باکس، قیمت، جستجو، مرتب‌سازی) تابع apply() اجرا می‌شود:
-       وضعیت فیلترها را از صفحه می‌خواند → محصولات را فیلتر و مرتب می‌کند → کارت‌ها را دوباره می‌سازد.
+    1) گروه‌های فیلتر و تعداد هر مقدار از GET /categories/{slug}/filters می‌آید
+       (همان مقدارهایی که واقعاً در کاتالوگ هستند). صفحه فقط تعیین می‌کند کدام گروه‌ها
+       با چه ترتیبی نمایش داده شوند (tires-page.js / oils-page.js).
+    2) فیلتر، جستجو و مرتب‌سازی در سرور انجام می‌شود (GET /products). هر تغییر:
+       آدرس صفحه را به‌روز می‌کند → درخواست قبلی را لغو می‌کند → صفحه‌ی اول را می‌گیرد.
+    3) «نمایش بیشتر» صفحه‌ی بعد را به انتهای فهرست اضافه می‌کند.
+    4) بارگذاری، خطا و ۴۲۹ با همان نمای مشترک ui/states.js نشان داده می‌شوند.
+
+  آدرس صفحه همیشه وضعیت فیلترها را دارد (listing-state.js)، پس رفرش، اشتراک لینک و دکمه‌ی Back کار می‌کنند.
 */
-import { formatPrice, escapeHtml, normalizeText, compactText } from "./utils.js";
+import { formatPrice, escapeHtml } from "./utils.js";
 import { productCard, attachCardEvents } from "./product-card.js";
+import { fetchFilterOptions, fetchProducts } from "./api.js";
+import { mountLoader, skeletonCards, skeletonLines } from "./ui/states.js";
+import { activeCount, emptyState, keepKnownValues, parseAmount, sameState, stateFromUrl, stateToUrl } from "./listing-state.js";
 
 const $ = (id) => document.getElementById(id);
 
-// مرتب‌سازی‌های ممکن
-const SORTS = {
-  popular: (a, b) => b.sales - a.sales,
-  newest: (a, b) => b.addedAt.localeCompare(a.addedAt),
-  "price-asc": (a, b) => a.price - b.price,
-  "price-desc": (a, b) => b.price - a.price,
-};
+export const PER_PAGE = 24;
+
+// تأخیر پیش از درخواست هنگام تایپ (جستجو و قیمت)، تا با هر حرف درخواست نرود
+const TYPING_DELAY = 350;
 
 /*
   تنظیمات:
-    products   : آرایه‌ی محصولات
-    groups     : لیست فیلترها، هر کدام { key, label, get(p), format?(مقدار)→متن, ltr?, sort?: "number" | "text", extra?: [مقدارهای ثابت] }
-    searchText : تابعی که برای هر محصول متنی می‌سازد که جستجو روی آن انجام می‌شود
+    kind   : "tire" | "oil"
+    groups : گروه‌های قابل نمایش به ترتیب صفحه: { key, ltr?, extra?: [مقدار ثابت با تعداد صفر] }
+             عنوان گروه و عنوان هر مقدار از سرور می‌آید.
 */
-export function initListing({ products, groups, searchText }) {
+export function initListing({ kind, groups }) {
   const form = $("filters-form");
   const grid = $("results-grid");
   const searchInput = $("listing-search");
+  const sortSelect = $("sort-select");
+  const groupKeys = groups.map((g) => g.key);
+  const extras = Object.fromEntries(groups.filter((g) => g.extra).map((g) => [g.key, g.extra]));
 
-  /* ---------- ساخت فیلترها ---------- */
-  function buildGroup(g) {
-    // مقدارهای یکتا (مقدارهای خالی را رد می‌کنیم)
-    // g.extra: مقدارهای ثابتی که باید در فیلتر باشند حتی اگر فعلاً محصولی با آن‌ها نباشد (مثل «1.3L»)
-    const values = [...new Set([...products.map((p) => g.get(p)), ...(g.extra || [])].filter((v) => v !== null && v !== undefined && v !== ""))].map(String);
-    values.sort(g.sort === "number" ? (a, b) => parseFloat(a) - parseFloat(b) : (a, b) => a.localeCompare(b, "fa"));
+  let state = stateFromUrl(location.search, groupKeys);
+  let options = null; // گروه‌های فیلتر سرور
+  const items = []; // کارت‌های نمایش‌داده‌شده (برای دکمه‌ی «خرید»)
+  let page = 1;
+  let lastPage = 1;
 
-    const options = values.length
-      ? values
-          .map((v) => {
-            const count = products.filter((p) => String(g.get(p)) === v).length;
-            const text = escapeHtml(g.format ? g.format(v) : v);
-            return `
-          <label class="flex items-center gap-x-2 py-1.5 text-sm cursor-pointer hover:underline hover:decoration-bk-red hover:decoration-2 hover:underline-offset-4 transition">
-            <input type="checkbox" data-group="${g.key}" value="${escapeHtml(v)}" class="accent-bk-red w-4 h-4 shrink-0" />
-            <span>${g.ltr ? `<span class="ltr-text">${text}</span>` : text}</span>
-            <span class="ms-auto text-xs text-bk-muted">${formatPrice(count)}</span>
-          </label>`;
-          })
-          .join("")
+  /* ---------- ظرف «نمایش بیشتر» زیر نتایج ---------- */
+  const more = document.createElement("div");
+  more.id = "load-more";
+  more.className = "flex justify-center mt-6";
+  grid.after(more);
+
+  /* ---------- فیلترها ---------- */
+  function optionHtml(group, value) {
+    const text = escapeHtml(value.label);
+    const checked = state.checks[group.key]?.has(value.value) ? "checked" : "";
+    return `
+      <label class="flex items-center gap-x-2 py-1.5 text-sm cursor-pointer hover:underline hover:decoration-bk-red hover:decoration-2 hover:underline-offset-4 transition">
+        <input type="checkbox" data-group="${escapeHtml(group.key)}" value="${escapeHtml(value.value)}" ${checked} class="accent-bk-red w-4 h-4 shrink-0" />
+        <span>${group.ltr ? `<span class="ltr-text">${text}</span>` : text}</span>
+        <span class="ms-auto text-xs text-bk-muted">${formatPrice(value.count)}</span>
+      </label>`;
+  }
+
+  function groupHtml(page, server) {
+    const values = [...(server?.values ?? [])];
+    for (const v of page.extra ?? []) if (!values.some((x) => x.value === v)) values.push({ value: v, label: v, count: 0 });
+
+    const body = values.length
+      ? values.map((v) => optionHtml(page, v)).join("")
       : '<p class="text-xs text-bk-muted py-2">هنوز مقداری برای این فیلتر ثبت نشده است.</p>';
 
     return `
       <details class="filter-group" open>
-        <summary>${g.label}</summary>
-        <div class="pb-3">${options}</div>
+        <summary>${escapeHtml(server?.label ?? page.key)}</summary>
+        <div class="pb-3">${body}</div>
       </details>`;
   }
 
-  const priceAndStock = `
+  const priceAndStock = () => `
     <details class="filter-group" open>
       <summary>بازه‌ی قیمت (تومان)</summary>
       <div class="pb-3 flex items-center gap-x-2">
-        <input name="min" type="text" inputmode="numeric" placeholder="از" aria-label="حداقل قیمت" class="bk-input h-10 min-w-0" />
+        <input name="min" type="text" inputmode="numeric" placeholder="از" aria-label="حداقل قیمت" class="bk-input h-10 min-w-0" value="${state.min ?? ""}" />
         <span class="text-bk-muted">-</span>
-        <input name="max" type="text" inputmode="numeric" placeholder="تا" aria-label="حداکثر قیمت" class="bk-input h-10 min-w-0" />
+        <input name="max" type="text" inputmode="numeric" placeholder="تا" aria-label="حداکثر قیمت" class="bk-input h-10 min-w-0" value="${state.max ?? ""}" />
       </div>
     </details>
     <details class="filter-group" open>
       <summary>موجودی</summary>
       <div class="pb-3">
         <label class="flex items-center gap-x-2 py-1.5 text-sm cursor-pointer hover:underline hover:decoration-bk-red hover:decoration-2 hover:underline-offset-4 transition">
-          <input name="stock" type="checkbox" class="accent-bk-red w-4 h-4 shrink-0" />
+          <input name="stock" type="checkbox" ${state.inStockOnly ? "checked" : ""} class="accent-bk-red w-4 h-4 shrink-0" />
           <span>فقط کالاهای موجود</span>
         </label>
       </div>
     </details>`;
 
-  $("filter-groups").innerHTML = groups.map(buildGroup).join("") + priceAndStock;
+  const filters = mountLoader($("filter-groups"), {
+    load: (signal) => fetchFilterOptions(kind, { signal }),
+    skeleton: () => skeletonLines(8),
+    render(data) {
+      options = data.groups;
+      // مقدارهایی از آدرس که در کاتالوگ نیستند کنار گذاشته می‌شوند
+      const cleaned = keepKnownValues(state, options, extras);
+      if (!sameState(cleaned, state)) {
+        state = cleaned;
+        writeUrl("replace");
+        updateChrome();
+        // نتایجی که با مقدارهای کنارگذاشته‌شده درخواست شده بودند دوباره گرفته می‌شوند
+        queueMicrotask(() => {
+          nextPage.abort();
+          results.start();
+        });
+      }
+      const byKey = new Map(options.map((g) => [g.key, g]));
+      return groups.map((g) => groupHtml(g, byKey.get(g.key))).join("") + priceAndStock();
+    },
+  });
 
-  /* ---------- خواندن وضعیت فیلترها از صفحه ---------- */
-  // محصول انتخاب‌شده از پیشنهادهای جستجوی سراسری (?id=tire-demo-1)
-  let pinnedId = null;
-  let pinnedValue = "";
+  /* ---------- نتایج ---------- */
+  function showCount(total) {
+    $("results-count").textContent = total === null ? "" : `${formatPrice(total)} محصول`;
+    $("empty-state").classList.toggle("hidden", total !== 0);
+    grid.classList.toggle("hidden", total === 0);
+  }
 
-  function readState() {
-    const checks = {}; // مثلاً { rim: Set("17","14"), brand: Set(...) }
-    form.querySelectorAll("input[data-group]:checked").forEach((input) => {
-      (checks[input.dataset.group] ||= new Set()).add(input.value);
-    });
-    // عدد قیمت: ارقام فارسی را هم قبول می‌کند و جداکننده‌ها را حذف می‌کند
-    const toNumber = (text) => {
-      const n = parseInt(normalizeText(text).replace(/[^\d]/g, ""), 10);
-      return Number.isNaN(n) ? null : n;
-    };
+  function moreButton() {
+    return page < lastPage
+      ? `<button type="button" data-more class="btn-outline h-11 px-8 text-sm">نمایش بیشتر</button>`
+      : "";
+  }
+
+  const results = mountLoader(grid, {
+    load: (signal) => fetchProducts({ ...state, category: kind, page: 1, perPage: PER_PAGE }, { signal }),
+    skeleton() {
+      showCount(null);
+      grid.classList.remove("hidden");
+      $("empty-state").classList.add("hidden");
+      more.innerHTML = "";
+      return skeletonCards(6);
+    },
+    render(result) {
+      items.length = 0;
+      items.push(...result.items);
+      page = result.page;
+      lastPage = result.lastPage;
+      showCount(result.total);
+      more.innerHTML = moreButton();
+      return items.map(productCard).join("");
+    },
+  });
+
+  const nextPage = mountLoader(more, {
+    load: (signal) => fetchProducts({ ...state, category: kind, page: page + 1, perPage: PER_PAGE }, { signal }),
+    skeleton: () => `<button type="button" disabled class="btn-outline h-11 px-8 text-sm opacity-60" aria-busy="true">در حال بارگذاری…</button>`,
+    render(result) {
+      items.push(...result.items);
+      page = result.page;
+      lastPage = result.lastPage;
+      grid.insertAdjacentHTML("beforeend", result.items.map(productCard).join(""));
+      return moreButton();
+    },
+  });
+
+  more.addEventListener("click", (e) => {
+    if (e.target.closest("[data-more]")) nextPage.start();
+  });
+
+  /* ---------- هم‌گام‌سازی کنترل‌ها با state ---------- */
+  function readControls() {
+    // تا گروه‌های فیلتر نیامده‌اند، فیلترهای آدرس دست‌نخورده می‌مانند
+    let checks = state.checks;
+    if (options) {
+      checks = {};
+      form.querySelectorAll("input[data-group]:checked").forEach((input) => {
+        (checks[input.dataset.group] ||= new Set()).add(input.value);
+      });
+    }
     return {
       checks,
-      min: toNumber(form.elements.min.value),
-      max: toNumber(form.elements.max.value),
-      inStockOnly: form.elements.stock.checked,
-      query: normalizeText(searchInput.value),
-      // اگر از پیشنهاد جستجوی سراسری آمده باشیم (?id=...) فقط همان یک محصول نشان داده می‌شود؛
-      // به‌محض اینکه کاربر متن کادر جستجو را عوض کند این محدودیت برداشته می‌شود
-      onlyId: pinnedId && searchInput.value === pinnedValue ? pinnedId : null,
-      sort: $("sort-select").value,
+      min: form.elements.min ? parseAmount(form.elements.min.value) : state.min,
+      max: form.elements.max ? parseAmount(form.elements.max.value) : state.max,
+      inStockOnly: form.elements.stock ? form.elements.stock.checked : state.inStockOnly,
+      query: searchInput.value.trim(),
+      sort: sortSelect.value,
     };
   }
 
-  /* ---------- آیا محصول با فیلترها می‌خواند؟ ---------- */
-  function matches(p, s, haystack) {
-    // هر گروه فیلتر: اگر چیزی انتخاب شده، مقدار محصول باید جزو انتخاب‌ها باشد
-    for (const g of groups) {
-      const chosen = s.checks[g.key];
-      if (chosen && !chosen.has(String(g.get(p)))) return false;
-    }
-    if (s.onlyId && p.id !== s.onlyId) return false;
-    if (s.inStockOnly && !p.inStock) return false;
-    if (s.min !== null && p.price < s.min) return false;
-    if (s.max !== null && p.price > s.max) return false;
-
-    // جستجو: همه‌ی کلمه‌های تایپ‌شده باید در مشخصات محصول باشند
-    if (s.query) {
-      const hay = normalizeText(haystack);
-      const hayCompact = compactText(hay);
-      const ok = s.query.split(" ").every((word) => {
-        if (hay.includes(word)) return true;
-        const w = compactText(word);
-        return w.length >= 3 && hayCompact.includes(w); // «10w40» ← «10W-40»
-      });
-      if (!ok) return false;
-    }
-    return true;
+  function writeControls() {
+    searchInput.value = state.query;
+    sortSelect.value = state.sort;
+    form.querySelectorAll("input[data-group]").forEach((input) => {
+      input.checked = Boolean(state.checks[input.dataset.group]?.has(input.value));
+    });
+    if (form.elements.min) form.elements.min.value = state.min ?? "";
+    if (form.elements.max) form.elements.max.value = state.max ?? "";
+    if (form.elements.stock) form.elements.stock.checked = state.inStockOnly;
   }
 
-  /* ---------- اجرای فیلتر و نمایش نتیجه ---------- */
-  const searchText_ = new Map(products.map((p) => [p.id, searchText(p)]));
+  function writeUrl(mode) {
+    const query = stateToUrl(state);
+    const url = `${location.pathname}${query ? `?${query}` : ""}`;
+    if (url === `${location.pathname}${location.search}`) return;
+    history[mode === "push" ? "pushState" : "replaceState"](null, "", url);
+  }
 
-  function apply() {
-    const s = readState();
-    const list = products.filter((p) => matches(p, s, searchText_.get(p.id))).sort(SORTS[s.sort]);
-
-    grid.innerHTML = list.map(productCard).join("");
-    $("results-count").textContent = `${formatPrice(list.length)} محصول`;
-    $("empty-state").classList.toggle("hidden", list.length > 0);
-    grid.classList.toggle("hidden", list.length === 0);
-
-    // دکمه‌ی پاک کردن جستجو و شمارنده‌ی فیلترهای فعال (روی دکمه‌ی موبایل)
+  function updateChrome() {
     $("search-clear").classList.toggle("hidden", !searchInput.value);
-    const active =
-      Object.values(s.checks).reduce((n, set) => n + set.size, 0) + (s.inStockOnly ? 1 : 0) + (s.min !== null ? 1 : 0) + (s.max !== null ? 1 : 0);
+    const active = activeCount(state);
     const badge = $("filters-badge");
     badge.textContent = formatPrice(active);
     badge.classList.toggle("hidden", active === 0);
-    $("clear-filters").classList.toggle("hidden", active === 0 && !searchInput.value);
+    $("clear-filters").classList.toggle("hidden", active === 0 && !state.query);
   }
 
+  /*
+    هر تغییر: state جدید → آدرس → درخواست تازه (درخواست قبلی و «بیشتر» در جریان لغو می‌شوند).
+    mode: "push" برای کلیک‌ها (تا Back به وضعیت قبلی برگردد)، "replace" برای تایپ.
+  */
+  function apply(next, mode) {
+    updateChrome();
+    if (sameState(next, state)) return;
+    state = next;
+    writeUrl(mode);
+    updateChrome();
+    nextPage.abort();
+    results.start();
+  }
+
+  let typingTimer = null;
+  const applyLater = () => {
+    updateChrome();
+    clearTimeout(typingTimer);
+    typingTimer = setTimeout(() => apply(readControls(), "replace"), TYPING_DELAY);
+  };
+  const applyNow = () => {
+    clearTimeout(typingTimer);
+    apply(readControls(), "push");
+  };
+
   /* ---------- رویدادها ---------- */
-  form.addEventListener("input", apply);
-  form.addEventListener("submit", (e) => e.preventDefault());
-  searchInput.addEventListener("input", apply);
-  $("sort-select").addEventListener("change", apply);
+  form.addEventListener("change", (e) => (e.target.matches("input[data-group], input[name=stock]") ? applyNow() : null));
+  form.addEventListener("input", (e) => (e.target.matches("input[name=min], input[name=max]") ? applyLater() : null));
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    applyNow();
+  });
+  searchInput.addEventListener("input", applyLater);
+  searchInput.addEventListener("keydown", (e) => (e.key === "Enter" ? applyNow() : null));
+  sortSelect.addEventListener("change", applyNow);
 
   $("search-clear").addEventListener("click", () => {
     searchInput.value = "";
     searchInput.focus();
-    apply();
+    applyNow();
   });
 
-  // پاک کردن همه‌ی فیلترها و جستجو
+  // پاک کردن همه‌ی فیلترها و جستجو (مرتب‌سازی می‌ماند)
   function clearAll() {
-    form.reset();
-    searchInput.value = "";
-    apply();
+    clearTimeout(typingTimer);
+    apply({ ...emptyState(), sort: state.sort }, "push");
+    writeControls();
   }
   $("clear-filters").addEventListener("click", clearAll);
   $("empty-clear").addEventListener("click", clearAll);
+
+  // Back / Forward: وضعیت از آدرس خوانده می‌شود
+  window.addEventListener("popstate", () => {
+    const next = options ? keepKnownValues(stateFromUrl(location.search, groupKeys), options, extras) : stateFromUrl(location.search, groupKeys);
+    if (sameState(next, state)) return;
+    state = next;
+    writeControls();
+    updateChrome();
+    nextPage.abort();
+    results.start();
+  });
 
   // باز و بسته شدن پنل فیلتر در موبایل (در دسکتاپ همیشه باز است)
   const toggle = $("filters-toggle");
@@ -187,19 +285,11 @@ export function initListing({ products, groups, searchText }) {
   });
 
   // دکمه‌ی «خرید» روی کارت‌ها
-  attachCardEvents(grid, products);
+  attachCardEvents(grid, items);
 
-  // اگر آدرس صفحه ?q=... داشت (از جستجوی سراسری یا یابنده‌ی سازگاری) در کادر جستجو گذاشته شود
-  const params = new URLSearchParams(location.search);
-  const initialQuery = params.get("q");
-  if (initialQuery) searchInput.value = initialQuery;
-  const wantedId = params.get("id");
-  const pinned = products.find((p) => p.id === wantedId);
-  if (pinned) {
-    pinnedId = pinned.id;
-    pinnedValue = pinned.name;
-    searchInput.value = pinned.name;
-  }
-
-  apply();
+  /* ---------- شروع: فیلترها و نتایج هم‌زمان ---------- */
+  writeControls();
+  updateChrome();
+  filters.start();
+  results.start();
 }

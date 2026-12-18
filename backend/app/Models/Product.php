@@ -97,12 +97,13 @@ class Product extends Model
     }
 
     /**
-     * Products a customer may see: active product, active category, at least one active variant.
+     * Products a customer may see: active product, visible category (Category::visible),
+     * at least one active variant.
      */
     public function scopeVisible(Builder $query): void
     {
         $query->where('is_active', true)
-            ->whereHas('category', fn (Builder $category) => $category->where('is_active', true))
+            ->whereHas('category', fn (Builder $category) => $category->visible())
             ->whereHas('variants', fn (Builder $variant) => $variant->where('is_active', true));
     }
 
@@ -112,5 +113,13 @@ class Product extends Model
     public function scopeWithMinActivePrice(Builder $query): void
     {
         $query->withMin(['variants as min_price' => fn (Builder $variant) => $variant->where('is_active', true)], 'price');
+    }
+
+    /**
+     * Adds in_stock: whether any active variant has stock. The exact quantity is never selected.
+     */
+    public function scopeWithInStock(Builder $query): void
+    {
+        $query->withExists(['variants as in_stock' => fn (Builder $variant) => $variant->where('is_active', true)->where('stock_quantity', '>', 0)]);
     }
 }

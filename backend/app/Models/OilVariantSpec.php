@@ -38,6 +38,18 @@ class OilVariantSpec extends Model
     }
 
     /**
+     * The opposite of displayVolume(): "1L" -> 1000, "1.3L" -> 1300; null when not in that format.
+     */
+    public static function parseVolume(string $volume): ?int
+    {
+        if (! preg_match('/^(\d+(?:\.\d+)?)L$/i', trim($volume), $match)) {
+            return null;
+        }
+
+        return (int) round(((float) $match[1]) * 1000);
+    }
+
+    /**
      * Volume as shown in the store: 1000 -> "1L", 1300 -> "1.3L", 4000 -> "4L".
      */
     public function displayVolume(): string

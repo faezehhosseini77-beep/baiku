@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Enums\CategoryKind;
 use App\Models\Brand;
 use App\Models\Category;
+use App\Models\OilVariantSpec;
 use App\Models\Product;
 use App\Services\Catalog\BrandService;
 use App\Services\Catalog\CategoryService;
@@ -110,11 +111,8 @@ class CatalogSeeder extends Seeder
      */
     public static function volumeMl(string $volume): int
     {
-        if (! preg_match('/^(\d+(?:\.\d+)?)L$/', $volume, $match)) {
-            throw new RuntimeException("Unexpected oil volume: {$volume}");
-        }
-
-        return (int) round(((float) $match[1]) * 1000);
+        return OilVariantSpec::parseVolume($volume)
+            ?? throw new RuntimeException("Unexpected oil volume: {$volume}");
     }
 
     /**

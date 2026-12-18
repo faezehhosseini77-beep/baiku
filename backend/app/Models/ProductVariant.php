@@ -54,4 +54,19 @@ class ProductVariant extends Model
     {
         return $this->hasOne(OilVariantSpec::class, 'variant_id');
     }
+
+    public function isInStock(): bool
+    {
+        return $this->is_active && $this->stock_quantity > 0;
+    }
+
+    /**
+     * What a customer may put in the cart: stock capped at catalog.max_order_quantity, 0 when unavailable.
+     */
+    public function maxOrderable(): int
+    {
+        return $this->isInStock()
+            ? min($this->stock_quantity, (int) config('catalog.max_order_quantity'))
+            : 0;
+    }
 }

@@ -23,6 +23,43 @@ class CartQuoteRequest extends FormRequest
      */
     public function rules(): array
     {
+        return self::itemRules();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return self::itemMessages();
+    }
+
+    /**
+     * Persian messages for the cart lines (the API's default locale is not Persian).
+     *
+     * @return array<string, string>
+     */
+    public static function itemMessages(): array
+    {
+        return [
+            'items.required' => 'سبد خرید خالی است.',
+            'items.min' => 'سبد خرید خالی است.',
+            'items.max' => 'تعداد ردیف‌های سبد بیش از حد مجاز است.',
+            'items.*' => 'سبد خرید معتبر نیست.',
+            'items.*.variant_id.distinct' => 'یک کالا دو بار در سبد آمده است.',
+            'items.*.variant_id.*' => 'کالای سبد معتبر نیست.',
+            'items.*.quantity.max' => 'تعداد این کالا بیش از حد مجاز است.',
+            'items.*.quantity.*' => 'تعداد کالا باید یک عدد صحیح مثبت باشد.',
+        ];
+    }
+
+    /**
+     * The cart lines; checkout (PlaceOrderRequest) takes the same.
+     *
+     * @return array<string, mixed>
+     */
+    public static function itemRules(): array
+    {
         return [
             'items' => ['required', 'array', 'list', 'min:1', 'max:'.(int) config('catalog.cart_max_lines')],
             'items.*' => ['required', 'array'],

@@ -214,10 +214,11 @@ class CartQuoteTest extends TestCase
 
         foreach ($cases as $name => [$body, $field]) {
             $this->app['cache']->store()->flush();
-            $this->postJson(self::URI, $body)
+            $response = $this->postJson(self::URI, $body)
                 ->assertStatus(422)
                 ->assertJsonStructure(['message', 'errors'])
                 ->assertJsonValidationErrors($field);
+            $this->assertMatchesRegularExpression('/\p{Arabic}/u', $response->json('errors')[$field][0], "{$name}: Persian message");
         }
 
         $this->app['cache']->store()->flush();

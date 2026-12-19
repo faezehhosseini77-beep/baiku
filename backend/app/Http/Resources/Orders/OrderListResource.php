@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Http\Resources\Orders;
+
+use App\Models\Order;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * One row of "my orders". Amounts and names come from the order's snapshot.
+ * items_count needs withCount('items').
+ *
+ * @mixin Order
+ */
+class OrderListResource extends JsonResource
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'order_number' => $this->order_number,
+            'status' => $this->status->value,
+            'status_label' => $this->status->label(),
+            'payment_method' => $this->payment_method->value,
+            'payment_method_label' => $this->payment_method->label(),
+            'grand_total' => $this->grand_total,
+            'items_count' => $this->whenCounted('items'),
+            'placed_at' => $this->placed_at->toIso8601String(),
+        ];
+    }
+}

@@ -14,6 +14,7 @@ return [
     | cart_*: POST /cart/quote (stage 7-2): requests per minute per user or IP (B-7-3),
     | at most this many lines, and at most this quantity asked for one line (anything
     | above max_orderable comes back as quantity_reduced; above this it is a 422).
+    | order_rate_limit_per_minute: POST /orders per signed-in user (B-7-3, stage 7-3).
     |
     */
 
@@ -30,5 +31,7 @@ return [
     'cart_max_lines' => 50,
 
     'cart_max_line_quantity' => 999,
+
+    'order_rate_limit_per_minute' => (int) env('ORDER_RATE_LIMIT_PER_MINUTE', 10),
 
 ];

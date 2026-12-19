@@ -1,0 +1,176 @@
+<?php
+
+namespace App\Services\Orders;
+
+use App\Enums\CartLineStatus;
+use App\Enums\PaymentMethod;
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\ProductVariant;
+use App\Models\Setting;
+use App\Models\User;
+use App\Services\Cart\CartQuote;
+use App\Services\Cart\QuoteLine;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Checkout (architecture B-6-3), in one transaction:
+ *
+ * 1. The same user and Idempotency-Key return the order they already created.
+ * 2. The requested variants are locked with lockForUpdate in ascending id order
+ *    (the order OrderStatusChanger uses too, so the two never deadlock).
+ * 3. Availability, stock and prices are checked again on the locked rows with the same
+ *    rules as the cart quote: any line that is not "ok" stops checkout (cart_changed).
+ * 4. The server total is compared with the total the customer confirmed (price_changed).
+ * 5. Stock is taken only "where stock_quantity >= quantity", so it can never go below
+ *    zero even if the lock were missing; sales_count goes up; the order and its
+ *    snapshot lines are written.
+ *
+ * Any conflict throws OrderConflict and nothing is written. The demo pays on delivery
+ * (D10), so stock is taken at once and the order starts as pending. No notification is
+ * sent (D22).
+ */
+class OrderPlacer
+{
+    /**
+     * @param  list<array{variant_id: int, quantity: int}>  $lines
+     * @param  array{recipient_name: string, recipient_phone: string, province: string, city: string, postal_code: string, address_line: string, customer_note: ?string}  $address
+     *
+     * @throws OrderConflict
+     */
+    public function place(
+        User $user,
+        string $idempotencyKey,
+        array $lines,
+        int $expectedTotal,
+        array $address,
+        PaymentMethod $paymentMethod,
+    ): PlacedOrder {
+        if ($existing = $this->existing($user, $idempotencyKey)) {
+            return new PlacedOrder($existing, false);
+        }
+
+        try {
+            $order = DB::transaction(fn () => $this->create($user, $idempotencyKey, $lines, $expectedTotal, $address, $paymentMethod));
+        } catch (UniqueConstraintViolationException $e) {
+            // The same key arrived twice at once and the other request won.
+            $existing = $this->existing($user, $idempotencyKey);
+            if ($existing === null) {
+                throw $e;
+            }
+
+            return new PlacedOrder($existing, false);
+        }
+
+        return new PlacedOrder($order, true);
+    }
+
+    /**
+     * Called right after the variants are locked. Does nothing; the concurrency test
+     * overrides it to hold the lock and prove a second checkout waits.
+     */
+    protected function afterLocking(): void {}
+
+    private function existing(User $user, string $idempotencyKey): ?Order
+    {
+        return $user->orders()->where('idempotency_key', $idempotencyKey)->first();
+    }
+
+    /**
+     * @param  list<array{variant_id: int, quantity: int}>  $lines
+     * @param  array<string, ?string>  $address
+     */
+    private function create(User $user, string $idempotencyKey, array $lines, int $expectedTotal, array $address, PaymentMethod $paymentMethod): Order
+    {
+        $ids = array_map(fn (array $line) => $line['variant_id'], $lines);
+        sort($ids);
+
+        $locked = ProductVariant::query()->whereKey($ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+
+        $this->afterLocking();
+
+        $buyableIds = ProductVariant::query()
+            ->whereKey($ids)
+            ->where('is_active', true)
+            ->whereHas('product', fn (Builder $product) => $product->visible())
+            ->pluck('id')
+            ->all();
+
+        $locked->load(['product.category', 'product.brand', 'product.oilSpec', 'tireSpec', 'oilVariantSpec']);
+
+        $quote = new CartQuote(
+            array_map(fn (array $line) => QuoteLine::for(
+                $line['variant_id'],
+                $line['quantity'],
+                in_array($line['variant_id'], $buyableIds, true) ? $locked->get($line['variant_id']) : null,
+            ), $lines),
+            Setting::shippingFee(),
+        );
+
+        foreach ($quote->lines as $line) {
+            if ($line->status !== CartLineStatus::Ok) {
+                throw new OrderConflict(OrderConflict::CART_CHANGED);
+            }
+        }
+
+        if ($quote->grandTotal() !== $expectedTotal) {
+            throw new OrderConflict(OrderConflict::PRICE_CHANGED);
+        }
+
+        $this->takeStock($quote);
+
+        $order = Order::query()->create([
+            ...$address,
+            'user_id' => $user->id,
+            'payment_method' => $paymentMethod,
+            'subtotal' => $quote->subtotal(),
+            'shipping_total' => $quote->shippingTotal(),
+            'discount_total' => $quote->discountTotal(),
+            'grand_total' => $quote->grandTotal(),
+            'idempotency_key' => $idempotencyKey,
+        ]);
+
+        $order->items()->createMany(array_map(fn (QuoteLine $line) => [
+            'variant_id' => $line->variantId,
+            'product_name' => $line->variant->product->name,
+            'variant_label' => $line->variant->label,
+            'sku' => $line->variant->sku,
+            'specs_snapshot' => OrderSnapshot::specs($line->variant),
+            'unit_price' => $line->unitPrice,
+            'quantity' => $line->quantity,
+            'line_total' => $line->lineTotal(),
+        ], $quote->lines));
+
+        return $order;
+    }
+
+    private function takeStock(CartQuote $quote): void
+    {
+        $lines = $quote->lines;
+        usort($lines, fn (QuoteLine $a, QuoteLine $b) => $a->variantId <=> $b->variantId);
+
+        $soldPerProduct = [];
+
+        foreach ($lines as $line) {
+            $taken = ProductVariant::query()
+                ->whereKey($line->variantId)
+                ->where('stock_quantity', '>=', $line->quantity)
+                ->decrement('stock_quantity', $line->quantity);
+
+            if ($taken !== 1) {
+                throw new OrderConflict(OrderConflict::CART_CHANGED);
+            }
+
+            $productId = $line->variant->product_id;
+            $soldPerProduct[$productId] = ($soldPerProduct[$productId] ?? 0) + $line->quantity;
+        }
+
+        ksort($soldPerProduct);
+
+        foreach ($soldPerProduct as $productId => $quantity) {
+            Product::query()->whereKey($productId)->increment('sales_count', $quantity);
+        }
+    }
+}

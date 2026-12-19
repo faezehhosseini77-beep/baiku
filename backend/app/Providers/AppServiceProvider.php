@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Support\Media\MediaDisks;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +32,9 @@ class AppServiceProvider extends ServiceProvider
         $isTestDatabase = config("database.connections.{$connection}.database") === 'baiku_test';
 
         DB::prohibitDestructiveCommands(! ($this->app->runningUnitTests() && $isTestDatabase));
+
+        // Stage 6 decision 3: uploaded originals only on the private disk, public files only re-encoded.
+        MediaDisks::guard();
 
         // Public API: a fixed number of requests per minute per client IP (429 + Retry-After above it).
         RateLimiter::for('catalog', fn (Request $request) => Limit::perMinute(

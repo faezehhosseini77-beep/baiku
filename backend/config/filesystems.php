@@ -38,6 +38,26 @@ return [
             'report' => false,
         ],
 
+        // Uploaded originals (Media Library), exactly as uploaded: private, outside public/,
+        // and without 'serve', so no route (not even Laravel's /storage one) ever returns them.
+        'media-originals' => [
+            'driver' => 'local',
+            'root' => storage_path('app/media-originals'),
+            'visibility' => 'private',
+            'throw' => false,
+            'report' => false,
+        ],
+
+        // What the site shows: only the re-encoded WebP conversions, at relative /uploads/... URLs (B-15-2).
+        'uploads' => [
+            'driver' => 'local',
+            'root' => public_path('uploads'),
+            'url' => '/uploads',
+            'visibility' => 'public',
+            'throw' => false,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

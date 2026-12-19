@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Support\LocalAvatarProvider;
 use App\Http\Middleware\UsePanelLocale;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -34,6 +35,7 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login() // Filament's own page: 5 attempts per minute, timeboxed, same error for customers
             ->brandName('BAIKU — پنل مدیریت')
+            ->defaultAvatarProvider(LocalAvatarProvider::class) // no user names sent to ui-avatars.com
             ->colors([
                 'primary' => Color::Red,
             ])
@@ -58,6 +60,9 @@ class AdminPanelProvider extends PanelProvider
                 SubstituteBindings::class,
                 DispatchServingFilamentEvent::class,
             ])
+            // Livewire's own update requests (saving a form, validation) only run persistent
+            // middleware, so the locale must be persistent too or those messages fall back.
+            ->persistentMiddleware([UsePanelLocale::class])
             ->authMiddleware([
                 Authenticate::class,
             ]);

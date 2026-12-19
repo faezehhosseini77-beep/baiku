@@ -93,6 +93,15 @@ class PanelAccessTest extends TestCase
         $this->assertSame($wrong->errors()->get('data.email'), $customer->errors()->get('data.email'));
     }
 
+    public function test_the_panel_sends_no_user_names_to_outside_services(): void
+    {
+        $this->actingAs(User::factory()->admin()->create(['name' => 'Secret Person']))
+            ->get('/admin')
+            ->assertOk()
+            ->assertDontSee('ui-avatars.com')
+            ->assertSee('data:image/svg+xml;base64,', false);
+    }
+
     public function test_the_panel_has_no_public_registration_or_password_reset(): void
     {
         $panel = Filament::getPanel('admin');

@@ -28,14 +28,14 @@ export function productCard(p) {
   return `
     <article class="bk-card group flex flex-col min-w-0">
       <div class="relative bg-bk-bg overflow-hidden">
-        <a href="${href}" tabindex="-1" aria-hidden="true"><img src="${escapeHtml(p.image)}" alt="" class="w-full aspect-square object-cover transition duration-500 group-hover:scale-105" loading="lazy" /></a>
+        <a href="${href}" tabindex="-1" aria-hidden="true"><img src="${escapeHtml(p.image)}" alt="" class="w-full aspect-square ${p.hasPhoto ? "object-contain" : "object-cover"} transition duration-500 group-hover:scale-105" loading="lazy" /></a>
         <span class="absolute top-2 right-2 text-[10px] font-bold px-2 py-1 ${p.inStock ? "bg-bk-ink text-white" : "bg-bk-surface text-bk-muted border border-bk-line"}">
           ${p.inStock ? "موجود" : "ناموجود"}
         </span>
         ${p.demo ? '<span class="absolute bottom-2 right-2 text-[10px] text-bk-muted bg-bk-surface/90 px-2 py-0.5">نمونه</span>' : ""}
       </div>
       <div class="flex flex-col flex-1 p-3 sm:p-4 gap-y-2 border-t-2 border-bk-red">
-        <p class="text-[11px] text-bk-muted">${escapeHtml(p.brand)}</p>
+        <p class="text-[11px] text-bk-muted min-h-4">${escapeHtml(p.brand ?? "")}</p>
         <h3 class="text-sm sm:text-base font-bold leading-6"><a href="${href}" class="hover:underline hover:decoration-bk-red hover:decoration-2 hover:underline-offset-4 transition">${escapeHtml(p.name)}</a></h3>
         <div>
           <p class="text-bk-fg font-display text-lg sm:text-xl"><span class="ltr-text">${escapeHtml(getSpec(p))}</span></p>

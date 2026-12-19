@@ -2,11 +2,12 @@
   api/mappers.js — تبدیل بین شکل داده‌ی API و شکل داده‌ی فعلی فرانت‌اند
 
   فرانت‌اند (کارت‌ها، specs.js، listing.js) با همان فیلدهای src/data کار می‌کند:
-    id, category, name, brand, price, inStock, popular, addedAt, image,
+    id, category, name, brand, price, inStock, popular, addedAt, image (عکس اصلی یا عکس نمونه),
     لاستیک: size, width, aspect, rim, position, tubeType, loadIndex, speedRating
     روغن:   oilType, viscosity, api, jaso, base, volume
   و این فیلدهای جدید از API:
-    variantId, sku, maxOrderable (سقف قابل سفارش؛ موجودی دقیق هیچ‌وقت نمی‌آید), brandSlug
+    variantId, sku, maxOrderable (سقف قابل سفارش؛ موجودی دقیق هیچ‌وقت نمی‌آید), brandSlug,
+    hasPhoto، و در صفحه‌ی محصول images: [{ card, large }] به ترتیب
 
   نام‌ها: فرانت camelCase و «price-asc»، API snake_case و «price_asc». فقط همین فایل آن‌ها را تبدیل می‌کند.
   این فایل به DOM و fetch وابسته نیست تا با node --test آزموده شود.
@@ -52,7 +53,8 @@ export const CATEGORY_SLUGS = { tire: "tires", oil: "oils", part: "parts", acces
 
 export const categorySlug = (kindOrSlug) => CATEGORY_SLUGS[kindOrSlug] ?? kindOrSlug;
 
-/* ---------- عکس: تا مرحله‌ی تصاویر، API عکس ندارد و عکس نمونه‌ی هر نوع نشان داده می‌شود ---------- */
+/* ---------- عکس ---------- */
+// عکس نمونه‌ی هر نوع، برای محصولی که هنوز عکس ندارد (و همه‌ی محصولات نمایشی).
 // آدرس‌ها ثابت نوشته شده‌اند تا Vite هر دو فایل را در build بشناسد
 export const PLACEHOLDER_IMAGES = {
   tire: new URL("../../image/products/tire-placeholder.svg", import.meta.url).href,
@@ -60,6 +62,33 @@ export const PLACEHOLDER_IMAGES = {
 };
 
 export const imageFor = (kind) => PLACEHOLDER_IMAGES[kind] ?? PLACEHOLDER_IMAGES.tire;
+
+/*
+  آدرس عکسی که API داده، فقط اگر شکلش امن باشد: مسیر نسبی همین سایت (/uploads/...)
+  یا https. هر چیز دیگر (javascript:، data:، //دامنه‌ی دیگر، خالی) null می‌شود و
+  به جای آن عکس نمونه نشان داده می‌شود.
+*/
+export function safeImageUrl(url) {
+  if (typeof url !== "string") return null;
+  const value = url.trim();
+  if (/^\/(?!\/)[^\s"'<>\\]*$/.test(value)) return value;
+  if (/^https:\/\/[^\s"'<>\\]+$/.test(value)) return value;
+  return null;
+}
+
+/*
+  عکس‌های صفحه‌ی محصول به ترتیب API (اولی = عکس اصلی): [{ card, large }]
+  عکسی که هیچ‌کدام از دو اندازه‌اش آدرس امن ندارد کنار گذاشته می‌شود؛ اگر یکی نبود، از دیگری استفاده می‌شود.
+*/
+export function toImages(images) {
+  return (Array.isArray(images) ? images : [])
+    .map((image) => {
+      const card = safeImageUrl(image?.card);
+      const large = safeImageUrl(image?.large);
+      return card || large ? { card: card ?? large, large: large ?? card } : null;
+    })
+    .filter(Boolean);
+}
 
 /*
   ساخت query string برای GET /products از state صفحه‌ی فهرست.
@@ -176,7 +205,8 @@ export function toCard(product) {
     inStock: product.in_stock ?? variant?.in_stock ?? false,
     popular: product.is_featured,
     addedAt: product.added_at,
-    image: imageFor(kind),
+    image: safeImageUrl(product.image) ?? imageFor(kind),
+    hasPhoto: safeImageUrl(product.image) !== null,
     variantId: variant?.id ?? null,
     sku: variant?.sku ?? null,
     maxOrderable: variant?.max_orderable ?? 0,
@@ -197,6 +227,7 @@ export function toProduct(product) {
     ...toCard({ ...product, primary_variant: product.primary_variant ?? first }),
     description: product.description ?? null,
     specs: product.specs ?? null,
+    images: toImages(product.images),
     variants,
   };
 }

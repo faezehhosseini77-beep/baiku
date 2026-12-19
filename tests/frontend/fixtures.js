@@ -73,6 +73,7 @@ export function apiCard(item, { withOil = true } = {}) {
     is_featured: item.popular,
     is_demo: item.demo,
     added_at: item.addedAt,
+    image: null, // demo products have no photos yet (step 6-4)
     primary_variant: apiVariant(item),
   };
 
@@ -89,6 +90,7 @@ export function apiProduct(item, extraVariants = []) {
     ...card,
     description: null,
     specs: null,
+    images: [],
     ...(item.category === "oil" && { oil: apiOil(item) }),
     variants: [variant, ...extraVariants],
   };

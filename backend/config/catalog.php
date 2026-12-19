@@ -15,6 +15,8 @@ return [
     | at most this many lines, and at most this quantity asked for one line (anything
     | above max_orderable comes back as quantity_reduced; above this it is a 422).
     | order_rate_limit_per_minute: POST /orders per signed-in user (B-7-3, stage 7-3).
+    | low_stock_threshold: the panel's stock page marks and filters variants at or
+    | below this count (stage 7-6).
     |
     */
 
@@ -33,5 +35,7 @@ return [
     'cart_max_line_quantity' => 999,
 
     'order_rate_limit_per_minute' => (int) env('ORDER_RATE_LIMIT_PER_MINUTE', 10),
+
+    'low_stock_threshold' => 3,
 
 ];

@@ -9,7 +9,8 @@ use App\Models\User;
  * Orders. A customer sees only their own orders (the API also looks them up only among the
  * user's orders, so another user's number is a 404). Staff and admin see all of them in the
  * panel (stage 7-6). Nobody edits or deletes an order; its status changes only through
- * OrderStatusChanger.
+ * OrderStatusChanger, by staff or admin (changeStatus), and only along OrderStatus::next().
+ * Customers never cancel (stage 7 decision 7).
  */
 class OrderPolicy
 {
@@ -26,6 +27,17 @@ class OrderPolicy
     public function create(User $user): bool
     {
         return true;
+    }
+
+    public function changeStatus(User $user, Order $order): bool
+    {
+        return $user->isStaff();
+    }
+
+    /** The browser print page in the panel. */
+    public function print(User $user, Order $order): bool
+    {
+        return $user->isStaff();
     }
 
     public function update(User $user, Order $order): bool

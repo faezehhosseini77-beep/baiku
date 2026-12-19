@@ -1,0 +1,219 @@
+<?php
+
+namespace App\Filament\Resources\Orders;
+
+use App\Enums\OrderStatus;
+use App\Filament\Resources\Orders\Pages\ListOrders;
+use App\Filament\Resources\Orders\Pages\ViewOrder;
+use App\Models\Order;
+use App\Support\Formatting\PersianDate;
+use App\Support\Formatting\Toman;
+use BackedEnum;
+use Filament\Actions\ViewAction;
+use Filament\Forms\Components\DatePicker;
+use Filament\Infolists\Components\RepeatableEntry;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\Indicator;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
+use UnitEnum;
+
+/**
+ * Orders in the panel (stage 7-6). Read-only: no create, edit or delete page, and items and
+ * amounts are shown only as the order's snapshot. The status changes only with the buttons on
+ * the view page (OrderStatusActions → OrderStatusChanger), one per allowed transition.
+ * Access: OrderPolicy (staff and admin).
+ */
+class OrderResource extends Resource
+{
+    protected static ?string $model = Order::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedShoppingBag;
+
+    protected static string|UnitEnum|null $navigationGroup = 'فروش';
+
+    protected static ?int $navigationSort = 10;
+
+    protected static ?string $modelLabel = 'سفارش';
+
+    protected static ?string $pluralModelLabel = 'سفارش‌ها';
+
+    protected static ?string $recordTitleAttribute = 'order_number';
+
+    /** Orders come only from checkout (OrderPolicy::create is for customers on the API). */
+    public static function canCreate(): bool
+    {
+        return false;
+    }
+
+    /** Persian or Arabic digits typed in the search box become ASCII; spaces go. */
+    public static function normalizeSearch(string $search): string
+    {
+        $search = strtr($search, [
+            '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4', '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+            '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+        ]);
+
+        return strtoupper((string) preg_replace('/\s+/u', '', $search));
+    }
+
+    /** Order number or recipient phone, never anything else. */
+    public static function applySearch(Builder $query, string $search): Builder
+    {
+        $term = self::normalizeSearch($search);
+        if ($term === '') {
+            return $query;
+        }
+        $like = fn (string $value) => '%'.addcslashes($value, '\\%_').'%';
+        // a phone typed as 0912-345-6789 still matches
+        $phone = preg_match('/^[\d\-]{3,15}$/', $term) === 1 ? str_replace('-', '', $term) : null;
+
+        return $query->where(function (Builder $where) use ($term, $phone, $like) {
+            $where->where('order_number', 'like', $like($term));
+            if ($phone !== null && $phone !== '') {
+                $where->orWhere('recipient_phone', 'like', $like($phone));
+            }
+        });
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->modifyQueryUsing(fn (Builder $query) => $query->with('user')->withCount('items'))
+            ->defaultSort('placed_at', 'desc')
+            ->searchPlaceholder('شماره سفارش یا تلفن')
+            ->columns([
+                TextColumn::make('order_number')
+                    ->label('شماره سفارش')
+                    ->fontFamily('mono')
+                    ->copyable()
+                    ->searchable(query: fn (Builder $query, string $search) => self::applySearch($query, $search)),
+                TextColumn::make('placed_at')
+                    ->label('تاریخ ثبت')
+                    ->formatStateUsing(fn (?Carbon $state) => PersianDate::short($state))
+                    ->sortable(),
+                TextColumn::make('recipient_name')->label('گیرنده'),
+                TextColumn::make('recipient_phone')->label('تلفن')->extraAttributes(['dir' => 'ltr']),
+                TextColumn::make('user.email')->label('حساب مشتری')->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('status')->label('وضعیت')->badge(),
+                TextColumn::make('items_count')->label('اقلام')->numeric(),
+                TextColumn::make('grand_total')
+                    ->label('مبلغ کل')
+                    ->formatStateUsing(fn (int $state) => Toman::format($state))
+                    ->sortable(),
+            ])
+            ->filters([
+                SelectFilter::make('status')
+                    ->label('وضعیت')
+                    ->options(OrderStatus::class),
+                Filter::make('placed_at')
+                    ->label('تاریخ ثبت')
+                    ->schema([
+                        DatePicker::make('from')->label('از تاریخ'),
+                        DatePicker::make('until')->label('تا تاریخ'),
+                    ])
+                    ->query(fn (Builder $query, array $data) => self::applyDateFilter($query, $data))
+                    ->indicateUsing(function (array $data): array {
+                        $indicators = [];
+                        if (filled($data['from'] ?? null)) {
+                            $indicators[] = Indicator::make('از '.PersianDate::short(Carbon::parse($data['from'], config('app.timezone')), false))->removeField('from');
+                        }
+                        if (filled($data['until'] ?? null)) {
+                            $indicators[] = Indicator::make('تا '.PersianDate::short(Carbon::parse($data['until'], config('app.timezone')), false))->removeField('until');
+                        }
+
+                        return $indicators;
+                    }),
+            ])
+            ->recordActions([
+                ViewAction::make(),
+            ])
+            ->toolbarActions([]);
+    }
+
+    /**
+     * Whole days: "until 1405/09/28" includes all of that day. Order times are stored in the
+     * app's timezone (Asia/Tehran), so the days are that timezone's days.
+     *
+     * @param  array{from?: ?string, until?: ?string}  $data
+     */
+    public static function applyDateFilter(Builder $query, array $data): Builder
+    {
+        $day = fn (string $value) => Carbon::parse($value, config('app.timezone'));
+
+        return $query
+            ->when(filled($data['from'] ?? null), fn (Builder $q) => $q->where('placed_at', '>=', $day($data['from'])->startOfDay()))
+            ->when(filled($data['until'] ?? null), fn (Builder $q) => $q->where('placed_at', '<=', $day($data['until'])->endOfDay()));
+    }
+
+    public static function infolist(Schema $schema): Schema
+    {
+        return $schema
+            ->columns(3)
+            ->components([
+                Section::make('سفارش')
+                    ->columnSpan(1)
+                    ->schema([
+                        TextEntry::make('order_number')->label('شماره سفارش')->fontFamily('mono')->copyable(),
+                        TextEntry::make('status')->label('وضعیت')->badge(),
+                        TextEntry::make('placed_at')->label('تاریخ ثبت')->formatStateUsing(fn (?Carbon $state) => PersianDate::long($state)),
+                        TextEntry::make('payment_method')->label('روش پرداخت'),
+                        TextEntry::make('user.email')->label('حساب مشتری')->placeholder('حساب حذف شده'),
+                    ]),
+                Section::make('گیرنده و نشانی')
+                    ->columnSpan(2)
+                    ->columns(2)
+                    ->schema([
+                        TextEntry::make('recipient_name')->label('نام گیرنده'),
+                        TextEntry::make('recipient_phone')->label('تلفن')->extraAttributes(['dir' => 'ltr'])->copyable(),
+                        TextEntry::make('province')->label('استان'),
+                        TextEntry::make('city')->label('شهر'),
+                        TextEntry::make('postal_code')->label('کد پستی')->extraAttributes(['dir' => 'ltr']),
+                        TextEntry::make('address_line')->label('نشانی')->columnSpanFull(),
+                        TextEntry::make('customer_note')->label('توضیحات مشتری')->placeholder('—')->columnSpanFull(),
+                    ]),
+                Section::make('اقلام (همان‌طور که خریده شد)')
+                    ->columnSpanFull()
+                    ->schema([
+                        RepeatableEntry::make('items')
+                            ->label('اقلام')
+                            ->hiddenLabel()
+                            ->columns(['default' => 2, 'lg' => 12])
+                            ->schema([
+                                TextEntry::make('product_name')->label('کالا')->columnSpan(['default' => 2, 'lg' => 3]),
+                                TextEntry::make('variant_label')->label('تنوع')->columnSpan(['default' => 1, 'lg' => 2]),
+                                TextEntry::make('sku')->label('کد کالا')->fontFamily('mono')->columnSpan(['default' => 1, 'lg' => 2]),
+                                TextEntry::make('unit_price')->label('قیمت واحد')->formatStateUsing(fn (int $state) => Toman::format($state))->columnSpan(['default' => 1, 'lg' => 2]),
+                                TextEntry::make('quantity')->label('تعداد')->formatStateUsing(fn (int $state) => Toman::number($state))->columnSpan(['default' => 1, 'lg' => 1]),
+                                TextEntry::make('line_total')->label('جمع')->weight('bold')->formatStateUsing(fn (int $state) => Toman::format($state))->columnSpan(['default' => 2, 'lg' => 2]),
+                            ]),
+                    ]),
+                Section::make('مبلغ‌ها')
+                    ->columnSpanFull()
+                    ->columns(4)
+                    ->description('مبلغ‌ها بدون مالیات است و قابل ویرایش نیست.')
+                    ->schema([
+                        TextEntry::make('subtotal')->label('جمع کالاها')->formatStateUsing(fn (int $state) => Toman::format($state)),
+                        TextEntry::make('shipping_total')->label('هزینهٔ ارسال')->formatStateUsing(fn (int $state) => Toman::format($state)),
+                        TextEntry::make('discount_total')->label('تخفیف')->formatStateUsing(fn (int $state) => Toman::format($state)),
+                        TextEntry::make('grand_total')->label('مبلغ کل')->weight('bold')->formatStateUsing(fn (int $state) => Toman::format($state)),
+                    ]),
+            ]);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListOrders::route('/'),
+            'view' => ViewOrder::route('/{record}'),
+        ];
+    }
+}

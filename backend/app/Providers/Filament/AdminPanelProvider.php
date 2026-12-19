@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Support\LocalAvatarProvider;
+use App\Http\Controllers\Admin\PrintOrderController;
 use App\Http\Middleware\UsePanelLocale;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -18,6 +19,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 /**
@@ -39,6 +41,7 @@ class AdminPanelProvider extends PanelProvider
             ->colors([
                 'primary' => Color::Red,
             ])
+            ->navigationGroups(['فروش', 'کاتالوگ', 'تنظیمات'])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->pages([
@@ -65,6 +68,11 @@ class AdminPanelProvider extends PanelProvider
             ->persistentMiddleware([UsePanelLocale::class])
             ->authMiddleware([
                 Authenticate::class,
-            ]);
+            ])
+            // The order print page (stage 7-6): a plain page for the browser's own print
+            // (no PDF package), behind the panel's sign-in; OrderPolicy::print decides.
+            ->authenticatedRoutes(function (): void {
+                Route::get('/orders/{order:order_number}/print', PrintOrderController::class)->name('orders.print');
+            });
     }
 }

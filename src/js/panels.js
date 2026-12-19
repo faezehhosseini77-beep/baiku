@@ -286,7 +286,7 @@ for (const [name, form] of Object.entries(forms)) {
   });
 }
 
-/* هدر: نام کاربر و منوی خروج */
+/* هدر: نام کاربر و منوی حساب («سفارش‌های من» و خروج) */
 const accountToggle = document.getElementById("account-toggle");
 const accountMenu = document.getElementById("account-menu");
 const accountError = document.getElementById("account-error");
@@ -297,7 +297,7 @@ function toggleAccountMenu(force) {
   const show = force ?? accountMenu.classList.contains("hidden");
   accountMenu.classList.toggle("hidden", !show || !currentUser);
   accountToggle?.setAttribute("aria-expanded", String(show && Boolean(currentUser)));
-  if (show && currentUser) logoutBtn.focus();
+  if (show && currentUser) (document.getElementById("account-orders") ?? logoutBtn).focus();
 }
 
 document.addEventListener("click", (e) => {

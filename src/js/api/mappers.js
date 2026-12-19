@@ -262,3 +262,81 @@ export function toFilterOptions(data) {
     })),
   };
 }
+
+/* ---------- سبد: پاسخ POST /cart/quote (مرحله‌ی ۷) ---------- */
+
+// متن کوتاه مشخصات یک تنوع برای سبد: سایز لاستیک، حجم روغن، یا برچسب
+export function variantSpec(variant) {
+  return variant?.tire?.size ?? variant?.oil?.volume ?? variant?.label ?? "";
+}
+
+/*
+  یک سطر quote → { variantId, status, statusLabel, requestedQuantity, quantity, buyable,
+                   unitPrice, lineTotal, slug, name, kind, demo, image, spec, maxOrderable }
+  سطر unavailable از سرور هیچ اطلاعاتی از محصول ندارد؛ نام و عکس آن را سبد از حافظه‌ی خودش می‌گذارد.
+*/
+export function toQuoteLine(line) {
+  const product = line.product ?? null;
+  const variant = line.variant ?? null;
+  const kind = product?.kind ?? null;
+  const photo = safeImageUrl(product?.image);
+
+  return {
+    variantId: line.variant_id,
+    status: line.status,
+    statusLabel: line.status_label ?? "",
+    requestedQuantity: line.requested_quantity,
+    quantity: line.quantity,
+    buyable: line.quantity > 0,
+    unitPrice: line.unit_price ?? null,
+    lineTotal: line.line_total ?? 0,
+    slug: product?.slug ?? null,
+    name: product?.name ?? null,
+    kind,
+    demo: product?.is_demo ?? false,
+    image: product ? (photo ?? imageFor(kind)) : null,
+    spec: variantSpec(variant),
+    maxOrderable: variant?.max_orderable ?? 0,
+  };
+}
+
+export function toQuote(data) {
+  return {
+    lines: (data.items ?? []).map(toQuoteLine),
+    subtotal: data.subtotal,
+    shippingTotal: data.shipping_total,
+    discountTotal: data.discount_total,
+    grandTotal: data.grand_total,
+    orderable: Boolean(data.orderable),
+    hasChanges: Boolean(data.has_changes),
+  };
+}
+
+/* ---------- سفارش: پاسخ /orders (مرحله‌ی ۷) ---------- */
+export function toOrder(data) {
+  return {
+    number: data.order_number,
+    status: data.status,
+    statusLabel: data.status_label,
+    paymentMethod: data.payment_method,
+    paymentMethodLabel: data.payment_method_label,
+    grandTotal: data.grand_total,
+    itemsCount: data.items_count ?? null,
+    placedAt: data.placed_at,
+    subtotal: data.subtotal ?? null,
+    shippingTotal: data.shipping_total ?? null,
+    discountTotal: data.discount_total ?? null,
+    recipient: data.recipient ?? null,
+    note: data.customer_note ?? null,
+    items: (data.items ?? []).map((item) => ({
+      name: item.product_name,
+      label: item.variant_label,
+      sku: item.sku,
+      spec: item.specs?.tire?.size ?? item.specs?.oil?.volume ?? item.variant_label ?? "",
+      specs: item.specs ?? null,
+      unitPrice: item.unit_price,
+      quantity: item.quantity,
+      lineTotal: item.line_total,
+    })),
+  };
+}

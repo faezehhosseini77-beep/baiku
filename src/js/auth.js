@@ -62,30 +62,35 @@ export function createAuthClient({
     return primed;
   }
 
-  function send(method, path, body) {
+  function send(method, path, body, extraHeaders = {}) {
     const token = readCookie(XSRF_COOKIE, cookies());
     return apiRequest(path, {
       method,
       body,
-      headers: token ? { [XSRF_HEADER]: token } : {},
+      headers: { ...extraHeaders, ...(token ? { [XSRF_HEADER]: token } : {}) },
       credentials: "include",
       fetchImpl,
       base,
     });
   }
 
-  async function post(path, body = {}) {
+  async function post(path, body = {}, headers = {}) {
     await prime();
     try {
-      return await send("POST", path, body);
+      return await send("POST", path, body, headers);
     } catch (error) {
       if (error.kind !== "csrf") throw error;
       await prime(true); // توکن تازه، فقط یک بار
-      return send("POST", path, body);
+      return send("POST", path, body, headers);
     }
   }
 
+  // GET با کوکی نشست (مسیرهای کاربر، مثل سفارش‌های من)
+  const get = (path, query = "") => apiRequest(path, { query, credentials: "include", fetchImpl, base });
+
   return {
+    post,
+    get,
     // کاربر واردشده { id, name, email } یا null برای مهمان
     async me() {
       try {

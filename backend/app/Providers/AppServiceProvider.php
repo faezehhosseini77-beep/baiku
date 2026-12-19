@@ -41,6 +41,11 @@ class AppServiceProvider extends ServiceProvider
             max(1, (int) config('catalog.rate_limit_per_minute')),
         )->by($request->ip()));
 
+        // Cart quote (B-7-3): per signed-in user, otherwise per IP.
+        RateLimiter::for('cart-quote', fn (Request $request) => Limit::perMinute(
+            max(1, (int) config('catalog.cart_rate_limit_per_minute')),
+        )->by(($request->user('sanctum')?->getAuthIdentifier() !== null ? 'user:'.$request->user('sanctum')->getAuthIdentifier() : 'ip:'.$request->ip())));
+
         // Sign-in: a few attempts per minute for one email from one IP (guessing passwords),
         // and a few sign-ups per hour from one IP (mass account creation).
         RateLimiter::for('login', fn (Request $request) => Limit::perMinute(

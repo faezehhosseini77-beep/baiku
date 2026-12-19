@@ -1,0 +1,67 @@
+<?php
+
+namespace Database\Factories;
+
+use App\Enums\PaymentMethod;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\ProductVariant;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Str;
+
+/**
+ * Orders made by the factory are pending, like every new order; other statuses are
+ * reached only through OrderStatusChanger.
+ *
+ * @extends Factory<Order>
+ */
+class OrderFactory extends Factory
+{
+    /**
+     * Define the model's default state.
+     *
+     * @return array<string, mixed>
+     */
+    public function definition(): array
+    {
+        return [
+            'user_id' => User::factory(),
+            'payment_method' => PaymentMethod::CashOnDelivery,
+            'subtotal' => 0,
+            'shipping_total' => 0,
+            'discount_total' => 0,
+            'grand_total' => 0,
+            'recipient_name' => 'گیرنده آزمایشی',
+            'recipient_phone' => '0912'.fake()->numerify('#######'),
+            'province' => 'تهران',
+            'city' => 'تهران',
+            'postal_code' => fake()->numerify('##########'),
+            'address_line' => 'خیابان نمونه، پلاک ۱',
+            'customer_note' => null,
+            'idempotency_key' => (string) Str::uuid(),
+        ];
+    }
+
+    /**
+     * Adds one line per [variant, quantity] with a snapshot of the variant, and sets the totals.
+     *
+     * @param  list<array{0: ProductVariant, 1: int}>  $lines
+     */
+    public function withLines(array $lines, int $shipping = 0): static
+    {
+        $subtotal = array_sum(array_map(fn (array $line) => $line[0]->price * $line[1], $lines));
+
+        return $this
+            ->state(fn () => [
+                'subtotal' => $subtotal,
+                'shipping_total' => $shipping,
+                'grand_total' => $subtotal + $shipping,
+            ])
+            ->afterCreating(function (Order $order) use ($lines) {
+                foreach ($lines as [$variant, $quantity]) {
+                    OrderItem::factory()->for($order)->forVariant($variant, $quantity)->create();
+                }
+            });
+    }
+}

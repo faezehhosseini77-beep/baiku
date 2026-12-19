@@ -39,3 +39,16 @@ export const clampQty = (qty, maxOrderable) => Math.min(Math.max(1, Math.floor(N
 
 // قیمت قبل از تخفیف فقط وقتی معنی دارد که از قیمت فعلی بیشتر باشد
 export const showCompareAt = (variant) => Boolean(variant?.compareAtPrice && variant.compareAtPrice > variant.price);
+
+/*
+  عکس‌های گالری: عکس‌های واقعی به ترتیب، یا اگر محصول عکسی ندارد فقط عکس نمونه‌ی کارت.
+  placeholder: true یعنی عکس نمونه است.
+*/
+export function galleryImages(product) {
+  const images = Array.isArray(product?.images) ? product.images.filter((i) => i?.large || i?.card) : [];
+  if (images.length) return images.map((i) => ({ card: i.card ?? i.large, large: i.large ?? i.card, placeholder: false }));
+  return product?.image ? [{ card: product.image, large: product.image, placeholder: true }] : [];
+}
+
+// شماره‌ی عکس بعدی/قبلی در گالری (حلقه‌ای)؛ برای کلیدهای جهت‌دار
+export const stepImage = (index, step, count) => (count > 0 ? (((index + step) % count) + count) % count : 0);

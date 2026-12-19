@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 
 /**
  * Product page: the card fields plus description, specs, product-level oil
- * specs and the active variants (load activeVariants, never variants, so
+ * specs, the ordered photos and the active variants (load activeVariants, never variants, so
  * inactive variants are not shown).
  *
  * @mixin Product
@@ -28,6 +28,8 @@ class ProductResource extends ProductListResource
             'description' => $this->description,
             'specs' => $this->specs,
             'oil' => $this->oilSpecArray(),
+            // Every photo in display order (the first is the main one), at card and large size.
+            'images' => $this->whenLoaded('media', fn () => $this->photoUrls()->all()),
             'variants' => VariantResource::collection($this->whenLoaded('activeVariants')),
         ];
     }

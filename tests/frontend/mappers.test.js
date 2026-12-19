@@ -10,6 +10,8 @@ import {
   fromApiFilterKey,
   fromApiSort,
   imageFor,
+  safeImageUrl,
+  toImages,
   toApiFilterKey,
   toApiSort,
   toCard,
@@ -204,4 +206,58 @@ test("filter options use frontend keys and keep the API values unchanged", () =>
   // A value sent back as a filter reaches the API unchanged under the API key
   const params = new URLSearchParams(buildProductQuery({ checks: { [options.groups[1].key]: [options.groups[1].values[0].value] } }));
   assert.deepEqual(params.getAll("filter[tube_type][]"), ["tube"]);
+});
+
+/* ---------- photos (step 6-4 API, 6-5 frontend) ---------- */
+
+const photo = (uuid) => ({ card: `/uploads/${uuid}/card.webp`, large: `/uploads/${uuid}/large.webp` });
+
+test("a card shows the API's main photo and falls back to the placeholder without one", () => {
+  const withPhoto = toCard({ ...apiCard(tires[0]), image: "/uploads/u-1/card.webp" });
+  assert.equal(withPhoto.image, "/uploads/u-1/card.webp");
+  assert.equal(withPhoto.hasPhoto, true);
+
+  for (const missing of [null, undefined, ""]) {
+    const card = toCard({ ...apiCard(oils[0]), image: missing });
+    assert.equal(card.image, imageFor("oil"), String(missing));
+    assert.equal(card.hasPhoto, false);
+  }
+});
+
+test("only same-site paths and https URLs are used as images", () => {
+  for (const ok of ["/uploads/a/card.webp", "https://cdn.example.com/a.webp"]) assert.equal(safeImageUrl(ok), ok);
+  for (const bad of ["javascript:alert(1)", "data:image/svg+xml,<svg/>", "//evil.example/x.webp", "http://plain.example/x.webp", 'x" onerror="alert(1)', "/a b.webp", "", null, 42, {}]) {
+    assert.equal(safeImageUrl(bad), null, String(bad));
+  }
+
+  const card = toCard({ ...apiCard(tires[0]), image: "javascript:alert(1)" });
+  assert.equal(card.image, imageFor("tire"), "an unsafe URL never reaches an <img>");
+});
+
+test("the product page keeps every photo in API order", () => {
+  const product = toProduct({ ...apiProduct(tires[0]), image: photo("b").card, images: [photo("b"), photo("a"), photo("c")] });
+
+  assert.deepEqual(product.images, [photo("b"), photo("a"), photo("c")]);
+  assert.equal(product.image, photo("b").card, "the main photo is the first one");
+  assert.deepEqual(toProduct(apiProduct(tires[0])).images, [], "no photos → empty list");
+});
+
+test("broken photo entries are dropped and a missing size falls back to the other", () => {
+  assert.deepEqual(
+    toImages([photo("a"), { card: "javascript:x", large: "javascript:y" }, null, { large: "/uploads/b/large.webp" }, { card: "/uploads/c/card.webp", large: "" }]),
+    [photo("a"), { card: "/uploads/b/large.webp", large: "/uploads/b/large.webp" }, { card: "/uploads/c/card.webp", large: "/uploads/c/card.webp" }],
+  );
+  assert.deepEqual(toImages(undefined), []);
+  assert.deepEqual(toImages("nope"), []);
+});
+
+test("a card renders the photo contained, and an empty brand line when there is no brand", async () => {
+  const { productCard } = await import("../../src/js/product-card.js");
+  const card = toCard({ id: 9, slug: "no-brand", name: "Tire", kind: "tire", brand: null, price: 1, in_stock: true, is_featured: false, is_demo: false, added_at: "2026-12-19", image: "/uploads/u/card.webp" });
+  const html = productCard(card);
+
+  assert.ok(html.includes('src="/uploads/u/card.webp"'));
+  assert.ok(html.includes("object-contain"), "real photos are not cropped");
+  assert.equal(html.includes(">null<"), false, "found in the acceptance check: a product without a brand showed 'null'");
+  assert.ok(productCard(toCard(apiCard(tires[0]))).includes("object-cover"), "placeholders keep their look");
 });

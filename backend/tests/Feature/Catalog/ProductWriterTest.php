@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Services\Catalog\ProductWriter;
+use App\Services\Catalog\TireSize;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
@@ -189,6 +190,38 @@ class ProductWriterTest extends TestCase
         $payload = $this->tirePayload($category);
         $payload['variants'][0]['tire']['position'] = 'middle';
         $this->assertValidationError('variants.0.tire.position', fn () => $this->writer->create($payload));
+    }
+
+    public function test_the_tire_size_label_must_match_its_parts(): void
+    {
+        $category = Category::factory()->tire()->create();
+
+        $cases = [
+            ['size', '90/90-18', 'variants.0.tire.size'],          // label says 18, rim is 17
+            ['size', '90/90-17 ', 'variants.0.tire.size'],         // stray space
+            ['width', 90.5, 'variants.0.tire.width'],              // metric width is a whole number
+        ];
+
+        foreach ($cases as [$field, $value, $key]) {
+            $payload = $this->tirePayload($category);
+            $payload['variants'][0]['tire'][$field] = $value;
+            $this->assertValidationError($key, fn () => $this->writer->create($payload));
+        }
+
+        $payload = $this->tirePayload($category);
+        $payload['variants'][1]['tire'] = [...$payload['variants'][1]['tire'], 'size' => '2.75-17', 'width' => 27.5];
+        $this->assertValidationError('variants.1.tire.width', fn () => $this->writer->create($payload)); // inch width too large
+
+        $payload = $this->tirePayload($category);
+        $payload['variants'][1]['tire']['size'] = '3.00-17';
+        $payload['variants'][1]['tire']['width'] = 3;
+        $this->assertSame('3.00-17', $this->writer->create($payload)->variants()->where('sku', 'T-275')->first()->tireSpec->size);
+
+        $this->assertSame('90/90-17', TireSize::format('90', '90', '17'));
+        $this->assertSame('2.75-17', TireSize::format(2.75, null, 17));
+        $this->assertNull(TireSize::format(null, 90, 17));
+        $this->assertNull(TireSize::format('90.5', '90', '17'), 'no rounding into a valid-looking size');
+        $this->assertNull(TireSize::format('27.5', null, '17'));
     }
 
     public function test_oil_products_need_oil_specs_and_volumes(): void

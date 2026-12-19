@@ -116,12 +116,12 @@ class ProductShowTest extends TestCase
         $one = $this->queriesFor('/api/v1/products/one-size');
         $many = $this->queriesFor('/api/v1/products/many-sizes');
 
-        // product (+ min price / in stock subqueries), category, brand, active variants, tire specs
-        $this->assertSame(5, $one);
+        // product (+ min price / in stock subqueries), category, brand, active variants, photos, tire specs
+        $this->assertSame(6, $one);
         $this->assertSame($one, $many);
 
         // oils add the product-level spec; accessories have no spec tables
-        $this->assertSame(6, $this->queriesFor('/api/v1/products/oil-demo-1'));
+        $this->assertSame(7, $this->queriesFor('/api/v1/products/oil-demo-1'));
     }
 
     public function test_unknown_query_key_is_422(): void

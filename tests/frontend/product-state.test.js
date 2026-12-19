@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clampQty, pickVariant, showCompareAt, slugFromUrl, variantIdFromUrl, withVariant } from "../../src/js/product-state.js";
+import { clampQty, galleryImages, pickVariant, showCompareAt, slugFromUrl, stepImage, variantIdFromUrl, withVariant } from "../../src/js/product-state.js";
 import { toProduct } from "../../src/js/api/mappers.js";
 import { mountLoader } from "../../src/js/ui/states.js";
 import { ApiError } from "../../src/js/api.js";
@@ -84,4 +84,26 @@ test("a 404 shows the page's own not-found view; other errors keep the shared er
   await settle();
   assert.match(server.innerHTML, /role="alert"/);
   assert.match(server.innerHTML, /data-retry/);
+});
+
+/* ---------- gallery ---------- */
+
+test("the gallery shows the photos in order, or the placeholder when there are none", () => {
+  const photos = [
+    { card: "/uploads/b/card.webp", large: "/uploads/b/large.webp" },
+    { card: "/uploads/a/card.webp", large: "/uploads/a/large.webp" },
+  ];
+
+  assert.deepEqual(galleryImages({ image: photos[0].card, images: photos }), photos.map((p) => ({ ...p, placeholder: false })));
+  assert.deepEqual(galleryImages({ image: "/baiku/tire.svg", images: [] }), [{ card: "/baiku/tire.svg", large: "/baiku/tire.svg", placeholder: true }]);
+  assert.deepEqual(galleryImages({ image: "/baiku/tire.svg" }), [{ card: "/baiku/tire.svg", large: "/baiku/tire.svg", placeholder: true }]);
+  assert.deepEqual(galleryImages({}), []);
+});
+
+test("arrow keys step through the photos and wrap around", () => {
+  assert.equal(stepImage(0, 1, 3), 1);
+  assert.equal(stepImage(2, 1, 3), 0);
+  assert.equal(stepImage(0, -1, 3), 2);
+  assert.equal(stepImage(1, 0, 3), 1);
+  assert.equal(stepImage(0, 1, 0), 0);
 });

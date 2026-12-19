@@ -5,7 +5,7 @@ import { fetchProduct, fetchProducts } from "./api.js";
 import { productCard, attachCardEvents, getSpec } from "./product-card.js";
 import { SPEC_ROWS, specHtml } from "./specs.js";
 import { cartLine } from "./cart-store.js";
-import { clampQty, pickVariant, showCompareAt, slugFromUrl, variantIdFromUrl, withVariant } from "./product-state.js";
+import { clampQty, galleryImages, pickVariant, showCompareAt, slugFromUrl, stepImage, variantIdFromUrl, withVariant } from "./product-state.js";
 import { mountLoader, skeletonLines } from "./ui/states.js";
 import { formatPrice, escapeHtml } from "./utils.js";
 
@@ -129,6 +129,56 @@ function start(product) {
       .join("");
   }
 
+  /* ---------- گالری: عکس‌ها به ترتیب پنل (اولی = اصلی)، یا عکس نمونه ---------- */
+  const images = galleryImages(product);
+  let imageIndex = 0;
+
+  const imageAlt = (i) => (images.length > 1 ? `${p.name} — عکس ${formatPrice(i + 1)} از ${formatPrice(images.length)}` : p.name);
+
+  function galleryHtml() {
+    const main = images[0];
+    const sample = !main || main.placeholder || p.demo;
+    return `
+      <div class="self-start flex flex-col gap-3" data-gallery>
+        <div class="bk-card relative bg-bk-bg">
+          ${main ? `<img src="${escapeHtml(main.large)}" alt="${escapeHtml(imageAlt(0))}" class="w-full aspect-square object-contain" data-gallery-main />` : ""}
+          ${sample ? '<span class="absolute bottom-3 right-3 text-xs text-bk-muted bg-bk-bg/80 px-2 py-1">تصویر و اطلاعات نمونه</span>' : ""}
+        </div>
+        ${
+          images.length > 1
+            ? `<div class="flex flex-wrap gap-2" role="group" aria-label="عکس‌های محصول">
+                ${images
+                  .map(
+                    (image, i) => `
+                  <button type="button" data-gallery-thumb="${i}" aria-label="${escapeHtml(imageAlt(i))}" ${i === 0 ? 'aria-current="true"' : ""}
+                    class="w-16 h-16 sm:w-20 sm:h-20 border bg-bk-bg cursor-pointer focus-visible:outline-2 focus-visible:outline-bk-red ${i === 0 ? "border-bk-red" : "border-bk-line hover:border-bk-muted"}">
+                    <img src="${escapeHtml(image.card)}" alt="" class="w-full h-full object-contain" loading="lazy" />
+                  </button>`
+                  )
+                  .join("")}
+              </div>`
+            : ""
+        }
+      </div>`;
+  }
+
+  function showImage(index, { focus = false } = {}) {
+    imageIndex = stepImage(index, 0, images.length);
+    const main = root.querySelector("[data-gallery-main]");
+    if (main) {
+      main.src = images[imageIndex].large;
+      main.alt = imageAlt(imageIndex);
+    }
+    root.querySelectorAll("[data-gallery-thumb]").forEach((thumb) => {
+      const current = Number(thumb.dataset.galleryThumb) === imageIndex;
+      thumb.toggleAttribute("aria-current", current);
+      if (current) thumb.setAttribute("aria-current", "true");
+      thumb.classList.toggle("border-bk-red", current);
+      thumb.classList.toggle("border-bk-line", !current);
+      if (current && focus) thumb.focus();
+    });
+  }
+
   /* ---------- اسکلت صفحه (یک بار) ---------- */
   root.innerHTML = `
     <section class="border-b border-bk-line bg-bk-surface">
@@ -140,10 +190,7 @@ function start(product) {
     </section>
 
     <section class="max-w-350 mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12 grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
-      <div class="bk-card relative bg-bk-bg self-start">
-        <img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" class="w-full aspect-square object-cover" />
-        ${p.demo ? '<span class="absolute bottom-3 right-3 text-xs text-bk-muted bg-bk-bg/80 px-2 py-1">تصویر و اطلاعات نمونه</span>' : ""}
-      </div>
+      ${galleryHtml()}
 
       <div class="flex flex-col gap-y-5">
         <div>
@@ -207,6 +254,19 @@ function start(product) {
     root.querySelector("[data-p-spec]").textContent = getSpec(p);
     renderBuyBox();
   }
+
+  // گالری: کلیک روی عکس کوچک، و کلیدهای جهت‌دار روی عکس‌های کوچک (راست‌به‌چپ: چپ = بعدی)
+  root.addEventListener("click", (e) => {
+    const thumb = e.target.closest("[data-gallery-thumb]");
+    if (thumb) showImage(Number(thumb.dataset.galleryThumb));
+  });
+  root.addEventListener("keydown", (e) => {
+    if (!e.target.closest?.("[data-gallery-thumb]")) return;
+    const step = { ArrowLeft: 1, ArrowRight: -1, Home: -imageIndex, End: images.length - 1 - imageIndex }[e.key];
+    if (step === undefined) return;
+    e.preventDefault();
+    showImage(stepImage(imageIndex, step, images.length), { focus: true });
+  });
 
   // دکمه‌های خود صفحه data-p-... دارند تا با دکمه‌ی کارت‌های مرتبط (data-add) قاطی نشوند
   root.addEventListener("change", (e) => {

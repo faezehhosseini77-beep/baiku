@@ -1,0 +1,97 @@
+<?php
+
+/*
+ * Persian validation messages. Used only where the locale is fa, which today is only the
+ * admin panel (UsePanelLocale); the public API keeps its own messages in its FormRequests.
+ */
+return [
+    'accepted' => ':attribute باید پذیرفته شود.',
+    'active_url' => ':attribute یک آدرس معتبر نیست.',
+    'after' => ':attribute باید تاریخی بعد از :date باشد.',
+    'after_or_equal' => ':attribute باید تاریخی برابر یا بعد از :date باشد.',
+    'alpha' => ':attribute فقط می‌تواند حروف داشته باشد.',
+    'alpha_dash' => ':attribute فقط می‌تواند حروف انگلیسی، عدد، خط تیره و زیرخط داشته باشد.',
+    'alpha_num' => ':attribute فقط می‌تواند حروف و عدد داشته باشد.',
+    'array' => ':attribute باید یک فهرست باشد.',
+    'before' => ':attribute باید تاریخی قبل از :date باشد.',
+    'before_or_equal' => ':attribute باید تاریخی برابر یا قبل از :date باشد.',
+    'between' => [
+        'array' => ':attribute باید بین :min و :max مورد داشته باشد.',
+        'file' => 'حجم :attribute باید بین :min و :max کیلوبایت باشد.',
+        'numeric' => ':attribute باید بین :min و :max باشد.',
+        'string' => ':attribute باید بین :min و :max نویسه باشد.',
+    ],
+    'boolean' => ':attribute باید بله یا خیر باشد.',
+    'confirmed' => 'تکرار :attribute با خودش یکی نیست.',
+    'date' => ':attribute یک تاریخ معتبر نیست.',
+    'decimal' => ':attribute باید :decimal رقم اعشار داشته باشد.',
+    'different' => ':attribute و :other باید متفاوت باشند.',
+    'digits' => ':attribute باید :digits رقم باشد.',
+    'digits_between' => ':attribute باید بین :min و :max رقم باشد.',
+    'dimensions' => 'ابعاد تصویر :attribute مجاز نیست.',
+    'distinct' => ':attribute تکراری است.',
+    'email' => ':attribute باید یک ایمیل معتبر باشد.',
+    'enum' => ':attribute انتخاب‌شده معتبر نیست.',
+    'exists' => ':attribute انتخاب‌شده وجود ندارد.',
+    'extensions' => 'پسوند :attribute باید یکی از این‌ها باشد: :values.',
+    'file' => ':attribute باید یک فایل باشد.',
+    'filled' => ':attribute نباید خالی باشد.',
+    'gt' => [
+        'numeric' => ':attribute باید بیشتر از :value باشد.',
+        'string' => ':attribute باید بیشتر از :value نویسه باشد.',
+    ],
+    'gte' => [
+        'numeric' => ':attribute باید برابر یا بیشتر از :value باشد.',
+        'string' => ':attribute باید حداقل :value نویسه باشد.',
+    ],
+    'image' => ':attribute باید یک تصویر باشد.',
+    'in' => ':attribute انتخاب‌شده معتبر نیست.',
+    'integer' => ':attribute باید عدد صحیح باشد.',
+    'lt' => [
+        'numeric' => ':attribute باید کمتر از :value باشد.',
+        'string' => ':attribute باید کمتر از :value نویسه باشد.',
+    ],
+    'lte' => [
+        'numeric' => ':attribute باید برابر یا کمتر از :value باشد.',
+        'string' => ':attribute باید حداکثر :value نویسه باشد.',
+    ],
+    'max' => [
+        'array' => ':attribute نباید بیش از :max مورد داشته باشد.',
+        'file' => 'حجم :attribute نباید بیش از :max کیلوبایت باشد.',
+        'numeric' => ':attribute نباید بیشتر از :max باشد.',
+        'string' => ':attribute نباید بیش از :max نویسه باشد.',
+    ],
+    'mimes' => 'نوع فایل :attribute باید یکی از این‌ها باشد: :values.',
+    'mimetypes' => 'نوع فایل :attribute باید یکی از این‌ها باشد: :values.',
+    'min' => [
+        'array' => ':attribute باید حداقل :min مورد داشته باشد.',
+        'file' => 'حجم :attribute باید حداقل :min کیلوبایت باشد.',
+        'numeric' => ':attribute باید حداقل :min باشد.',
+        'string' => ':attribute باید حداقل :min نویسه باشد.',
+    ],
+    'not_in' => ':attribute انتخاب‌شده معتبر نیست.',
+    'numeric' => ':attribute باید عدد باشد.',
+    'present' => ':attribute باید وجود داشته باشد.',
+    'regex' => 'قالب :attribute معتبر نیست.',
+    'required' => ':attribute را وارد کنید.',
+    'required_if' => 'وقتی :other برابر :value است، :attribute لازم است.',
+    'required_unless' => ':attribute لازم است، مگر :other یکی از :values باشد.',
+    'required_with' => 'وقتی :values وارد شده، :attribute هم لازم است.',
+    'required_without' => 'وقتی :values وارد نشده، :attribute لازم است.',
+    'same' => ':attribute و :other باید یکی باشند.',
+    'size' => [
+        'array' => ':attribute باید :size مورد داشته باشد.',
+        'file' => 'حجم :attribute باید :size کیلوبایت باشد.',
+        'numeric' => ':attribute باید :size باشد.',
+        'string' => ':attribute باید :size نویسه باشد.',
+    ],
+    'string' => ':attribute باید متن باشد.',
+    'unique' => 'این :attribute قبلاً استفاده شده است.',
+    'uploaded' => 'بارگذاری :attribute انجام نشد.',
+    'url' => ':attribute یک آدرس معتبر نیست.',
+    'uuid' => ':attribute باید یک UUID معتبر باشد.',
+
+    'custom' => [],
+
+    'attributes' => [],
+];

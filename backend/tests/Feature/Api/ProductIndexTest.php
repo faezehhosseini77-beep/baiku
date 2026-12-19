@@ -45,7 +45,7 @@ class ProductIndexTest extends TestCase
         ], sales: 30);
         $this->tire('beta', [
             ['B1', '90/90-17', 90, 90, 17, 'rear', 'tube', 1_500_000, 3],
-            ['B2', '90/90-17F', 90, 90, 17, 'front', 'tube', 1_200_000, 0],
+            ['B2', '90/90-17', 90, 90, 17, 'front', 'tube', 1_200_000, 0],
         ], sales: 20);
         $this->tire('gamma', [
             ['G1', '2.75-17', 2.75, null, 17, 'front', 'tube', 800_000, 2],
@@ -362,13 +362,13 @@ class ProductIndexTest extends TestCase
         $large = $this->queriesFor('/api/v1/products?per_page=48');
         $tires = $this->queriesFor('/api/v1/products?category=tires&per_page=48&filter[rim]=17');
 
-        // count, page, category, brand, oil specs, matching variants, tire specs, oil variant specs
-        $this->assertSame(8, $small);
+        // count, page, category, brand, matching variants, photos, oil specs, tire specs, oil variant specs
+        $this->assertSame(9, $small);
         $this->assertSame($small, $large);
         // + category lookup and its children; - oil specs and oil variant specs
-        $this->assertLessThanOrEqual(8, $tires);
+        $this->assertLessThanOrEqual(9, $tires);
         // + category lookup and its children; - tire specs
-        $this->assertLessThanOrEqual(9, $this->queriesFor('/api/v1/products?category=oils&per_page=48'));
+        $this->assertLessThanOrEqual(10, $this->queriesFor('/api/v1/products?category=oils&per_page=48'));
     }
 
     /* ---------- helpers ---------- */

@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url'
 const page = (name) => fileURLToPath(new URL(name, import.meta.url))
 
 // API لاراول در توسعه: php artisan serve (پیش‌فرض http://127.0.0.1:8000).
-// Vite درخواست‌های /api و /sanctum (کوکی CSRF ورود) را به همان سرور می‌فرستد،
+// Vite درخواست‌های /api، /sanctum (کوکی CSRF ورود) و /uploads (عکس‌های WebP محصولات
+// که API با آدرس نسبی می‌دهد) را به همان سرور می‌فرستد،
 // پس مرورگر فقط با یک origin کار می‌کند، کوکی‌ها host-only می‌مانند و CORS لازم نیست.
 // برای سرور دیگر: VITE_API_PROXY=http://127.0.0.1:8001 npm run dev
 const apiProxy = process.env.VITE_API_PROXY || 'http://127.0.0.1:8000'
@@ -17,6 +18,7 @@ export default defineConfig({
     proxy: {
       '/api': { target: apiProxy, changeOrigin: true },
       '/sanctum': { target: apiProxy, changeOrigin: true },
+      '/uploads': { target: apiProxy, changeOrigin: true },
     },
   },
   build: {

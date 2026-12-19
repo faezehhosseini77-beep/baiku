@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\Gate;
 use Tests\TestCase;
 
 /**
- * B-7-5 and stage 6 decision 2: staff only look at categories and brands, admin changes them.
+ * B-7-5 and stage 6 decision 2: staff only look at categories and brands, admin changes them;
+ * staff and admin both manage products.
  * Checked through the real URLs, since a hidden button is not a permission.
  */
 class CatalogAccessTest extends TestCase
@@ -48,6 +49,21 @@ class CatalogAccessTest extends TestCase
         $this->get("/admin/categories/{$category->id}/edit")->assertForbidden();
         $this->get('/admin/brands/create')->assertForbidden();
         $this->get("/admin/brands/{$brand->id}/edit")->assertForbidden();
+    }
+
+    public function test_staff_manage_products_and_customers_get_403(): void
+    {
+        $product = Product::factory()->tire()->create();
+
+        $this->actingAs(User::factory()->staff()->create());
+        foreach (['/admin/products', '/admin/products/create', "/admin/products/{$product->id}/edit"] as $url) {
+            $this->get($url)->assertOk();
+        }
+
+        $this->actingAs(User::factory()->create());
+        foreach (['/admin/products', '/admin/products/create', "/admin/products/{$product->id}/edit"] as $url) {
+            $this->get($url)->assertForbidden();
+        }
     }
 
     public function test_admin_can_open_every_page(): void

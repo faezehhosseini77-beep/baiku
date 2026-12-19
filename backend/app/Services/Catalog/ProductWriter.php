@@ -69,6 +69,30 @@ class ProductWriter
 
     private const OIL_FIELDS = ['engine_type', 'viscosity', 'api_grade', 'jaso_grade', 'base_type'];
 
+    /** Field names in the writer's messages (shown in the panel under each field). */
+    private const ATTRIBUTES = [
+        'category_id' => 'دسته',
+        'brand_id' => 'برند',
+        'name' => 'نام',
+        'slug' => 'نامک (slug)',
+        'variants' => 'تنوع‌ها',
+        'variants.*.sku' => 'SKU',
+        'variants.*.label' => 'عنوان تنوع',
+        'variants.*.price' => 'قیمت',
+        'variants.*.compare_at_price' => 'قیمت قبل از تخفیف',
+        'variants.*.stock_quantity' => 'موجودی',
+        'variants.*.volume_ml' => 'حجم',
+        'variants.*.tire' => 'مشخصات لاستیک',
+        'variants.*.tire.size' => 'سایز',
+        'variants.*.tire.width' => 'پهنا',
+        'variants.*.tire.aspect_ratio' => 'نسبت ابعاد',
+        'variants.*.tire.rim_diameter' => 'قطر رینگ',
+        'variants.*.tire.position' => 'محل نصب',
+        'variants.*.tire.tube_type' => 'نوع لاستیک',
+        'oil.engine_type' => 'نوع موتور',
+        'oil.base_type' => 'پایه',
+    ];
+
     public function __construct(private SearchTextBuilder $searchText) {}
 
     public function create(array $data): Product
@@ -207,7 +231,7 @@ class ProductWriter
             ],
         };
 
-        $validator = Validator::make($data, $rules);
+        $validator = Validator::make($data, $rules, attributes: self::ATTRIBUTES);
 
         $validator->after(function (ValidatorInstance $validator) use ($data, $product) {
             foreach ($data['variants'] ?? [] as $index => $variant) {
@@ -226,6 +250,10 @@ class ProductWriter
                     $validator->errors()->add("variants.{$index}.compare_at_price", 'قیمت قبل از تخفیف باید از قیمت بیشتر باشد.');
                 }
 
+                if (is_array($variant['tire'] ?? null)) {
+                    $this->checkTireSize($validator, $index, $variant['tire']);
+                }
+
                 if (isset($variant['sku']) && is_string($variant['sku'])) {
                     $owner = ProductVariant::query()->where('sku', $variant['sku'])->value('product_id');
 
@@ -237,6 +265,30 @@ class ProductWriter
         });
 
         $validator->validate();
+    }
+
+    /**
+     * The size label must be the one its parts make (TireSize), so filters on width, aspect
+     * ratio and rim and the label a customer sees can never disagree.
+     *
+     * @param  array<string, mixed>  $tire
+     */
+    private function checkTireSize(ValidatorInstance $validator, int|string $index, array $tire): void
+    {
+        $width = $tire['width'] ?? null;
+        $aspect = $tire['aspect_ratio'] ?? null;
+
+        if (($problem = TireSize::problem($width, $aspect)) !== null) {
+            $validator->errors()->add("variants.{$index}.tire.width", $problem);
+
+            return;
+        }
+
+        $expected = TireSize::format($width, $aspect, $tire['rim_diameter'] ?? null);
+
+        if ($expected !== null && ($tire['size'] ?? null) !== $expected) {
+            $validator->errors()->add("variants.{$index}.tire.size", "سایز با پهنا، نسبت ابعاد و قطر رینگ نمی‌خواند؛ باید {$expected} باشد.");
+        }
     }
 
     private function writeOilSpecs(Product $product, CategoryKind $kind, array $data): void

@@ -45,7 +45,7 @@ class ProductIndexTest extends TestCase
         ], sales: 30);
         $this->tire('beta', [
             ['B1', '90/90-17', 90, 90, 17, 'rear', 'tube', 1_500_000, 3],
-            ['B2', '90/90-17F', 90, 90, 17, 'front', 'tube', 1_200_000, 0],
+            ['B2', '90/90-17', 90, 90, 17, 'front', 'tube', 1_200_000, 0],
         ], sales: 20);
         $this->tire('gamma', [
             ['G1', '2.75-17', 2.75, null, 17, 'front', 'tube', 800_000, 2],

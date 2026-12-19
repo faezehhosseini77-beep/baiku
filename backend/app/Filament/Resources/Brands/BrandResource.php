@@ -6,7 +6,9 @@ use App\Filament\Resources\Brands\Pages\CreateBrand;
 use App\Filament\Resources\Brands\Pages\EditBrand;
 use App\Filament\Resources\Brands\Pages\ListBrands;
 use App\Models\Brand;
+use App\Support\Media\ImageInspector;
 use App\Support\Media\MediaDisks;
+use App\Support\Media\ValidImage;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -78,9 +80,14 @@ class BrandResource extends Resource
                     ->visibility('private')
                     ->conversion(Brand::LOGO) // preview from the public WebP; the original is never served
                     ->image()
-                    ->acceptedFileTypes(Brand::IMAGE_MIME_TYPES)
+                    ->acceptedFileTypes(ImageInspector::MIME_TYPES)
+                    ->validationAttribute('لوگو')
+                    ->validationMessages([
+                        'mimetypes' => 'فقط عکس JPEG، PNG یا WebP پذیرفته می‌شود.',
+                        'image' => 'فقط عکس JPEG، PNG یا WebP پذیرفته می‌شود.',
+                    ])
                     ->maxSize(self::LOGO_MAX_KB)
-                    ->rules(['dimensions:max_width='.self::LOGO_MAX_PIXELS.',max_height='.self::LOGO_MAX_PIXELS])
+                    ->rules([new ValidImage(self::LOGO_MAX_KB * 1024, self::LOGO_MAX_PIXELS)])
                     ->columnSpanFull(),
             ]);
     }

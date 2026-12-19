@@ -36,6 +36,8 @@ class ProductListResource extends JsonResource
             'is_featured' => $this->is_featured,
             'is_demo' => $this->is_demo,
             'added_at' => $this->created_at?->toDateString(),
+            // The main photo (the first one) at card size; null when the product has none yet.
+            'image' => $this->whenLoaded('media', fn () => $this->photoUrls()->first()['card'] ?? null),
             'primary_variant' => VariantResource::make($this->whenLoaded('primaryVariant')),
             'oil' => $this->oilSpecArray(),
         ];

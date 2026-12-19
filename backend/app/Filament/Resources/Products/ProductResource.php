@@ -14,12 +14,16 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Services\Catalog\ProductWriter;
 use App\Services\Catalog\TireSize;
+use App\Support\Media\ImageInspector;
+use App\Support\Media\MediaDisks;
+use App\Support\Media\ValidImage;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -33,6 +37,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\SpatieMediaLibraryImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
@@ -42,8 +47,9 @@ use UnitEnum;
 
 /**
  * Products (B-7-5, B-9). Access: ProductPolicy (staff and admin edit, nobody deletes).
- * The form has the sections of B-9: details, specs by the category's kind, variants and
- * (from step 6-4) photos. It saves only through ProductWriter, via ProductFormData.
+ * The form has the sections of B-9: details, specs by the category's kind, variants and photos.
+ * Product rows are saved only through ProductWriter (via ProductFormData); photos go to the
+ * Media Library after the product is saved.
  */
 class ProductResource extends Resource
 {
@@ -72,6 +78,7 @@ class ProductResource extends Resource
                 self::detailsSection(),
                 self::specsSection(),
                 self::variantsSection(),
+                self::photosSection(),
             ]);
     }
 
@@ -253,6 +260,37 @@ class ProductResource extends Resource
             ]);
     }
 
+    private static function photosSection(): Section
+    {
+        return Section::make('۴. عکس‌ها')
+            ->description('عکس اول، عکس اصلی در فهرست محصولات است. ترتیب را با کشیدن عکس‌ها عوض کنید. در سایت فقط نسخه‌های WebP بازسازی‌شده نمایش داده می‌شود.')
+            ->schema([
+                SpatieMediaLibraryFileUpload::make('photos')
+                    ->hiddenLabel()
+                    ->helperText('JPEG، PNG یا WebP؛ حداکثر '.Product::MAX_PHOTOS.' عکس، هر کدام ۵ مگابایت، بین '.Product::PHOTO_MIN_SIDE.' و '.Product::PHOTO_MAX_SIDE.' پیکسل.')
+                    ->collection(Product::PHOTOS)
+                    // Filament would otherwise pass its own default disk ('local'); MediaDisks refuses it too.
+                    ->disk(MediaDisks::ORIGINALS)
+                    ->conversionsDisk(MediaDisks::PUBLIC)
+                    ->visibility('private')
+                    ->conversion(Product::CARD) // previews come from the public WebP, never the original
+                    ->multiple()
+                    ->reorderable()
+                    ->appendFiles()
+                    ->maxFiles(Product::MAX_PHOTOS)
+                    ->image()
+                    ->acceptedFileTypes(ImageInspector::MIME_TYPES)
+                    ->validationAttribute('عکس')
+                    ->validationMessages([
+                        'mimetypes' => 'فقط عکس JPEG، PNG یا WebP پذیرفته می‌شود.',
+                        'image' => 'فقط عکس JPEG، PNG یا WebP پذیرفته می‌شود.',
+                    ])
+                    ->maxSize(intdiv(Product::PHOTO_MAX_BYTES, 1024))
+                    ->rules([new ValidImage(Product::PHOTO_MAX_BYTES, Product::PHOTO_MAX_SIDE, Product::PHOTO_MIN_SIDE)])
+                    ->panelLayout('grid'),
+            ]);
+    }
+
     private static function tireFields(): Fieldset
     {
         return Fieldset::make('سایز و مشخصات لاستیک')
@@ -307,11 +345,16 @@ class ProductResource extends Resource
     {
         return $table
             ->modifyQueryUsing(fn (Builder $query) => $query
-                ->with(['category', 'brand'])
+                ->with(['category', 'brand', ...Product::photosRelation()])
                 ->withCount('variants')
                 ->withMinActivePrice())
             ->defaultSort('id', 'desc')
             ->columns([
+                SpatieMediaLibraryImageColumn::make('photo')
+                    ->label('عکس')
+                    ->collection(Product::PHOTOS)
+                    ->conversion(Product::CARD)
+                    ->limit(1),
                 TextColumn::make('name')
                     ->label('نام')
                     ->searchable()

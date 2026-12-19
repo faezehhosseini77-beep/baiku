@@ -2,6 +2,7 @@
 
 namespace App\Support\Media;
 
+use Illuminate\Support\Str;
 use Spatie\MediaLibrary\Conversions\Conversion;
 use Spatie\MediaLibrary\Support\FileNamer\FileNamer;
 
@@ -12,6 +13,15 @@ use Spatie\MediaLibrary\Support\FileNamer\FileNamer;
  */
 class MediaFileNamer extends FileNamer
 {
+    /**
+     * Stored originals get a random name: the uploader's file name (which can hold a person's
+     * name or anything else) is never written to disk.
+     */
+    public function originalFileName(string $fileName): string
+    {
+        return Str::random(40);
+    }
+
     public function conversionFileName(string $fileName, Conversion $conversion): string
     {
         return $conversion->getName();

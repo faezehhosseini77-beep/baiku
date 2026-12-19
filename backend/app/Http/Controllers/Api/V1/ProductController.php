@@ -35,7 +35,7 @@ class ProductController extends Controller
             ->visible()
             ->withMinActivePrice()
             ->withInStock()
-            ->with(['category', 'brand', 'activeVariants'])
+            ->with(['category', 'brand', 'activeVariants', ...Product::photosRelation()])
             ->where('slug', $slug)
             ->first();
 

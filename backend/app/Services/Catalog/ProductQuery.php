@@ -124,7 +124,7 @@ class ProductQuery
             ->whereHas('variants', $matching)
             ->withMin(['variants as min_price' => $matching], 'price')
             ->withInStock()
-            ->with(['category', 'brand', 'activeVariants' => $matching, ...$this->specRelations($category?->kind)]);
+            ->with(['category', 'brand', 'activeVariants' => $matching, ...Product::photosRelation(), ...$this->specRelations($category?->kind)]);
 
         $this->applyCategory($query, $category);
         $this->applyProductFilters($query, $criteria['filters'] ?? []);

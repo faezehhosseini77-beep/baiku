@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Media\ImageInspector;
 use App\Support\Media\MediaDisks;
 use Database\Factories\BrandFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -22,9 +23,6 @@ class Brand extends Model implements HasMedia
     use InteractsWithMedia;
 
     public const LOGO = 'logo';
-
-    /** Accepted upload types (checked again by Media Library on the real file content). */
-    public const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
     /**
      * Get the attributes that should be cast.
@@ -52,7 +50,7 @@ class Brand extends Model implements HasMedia
             ->useDisk(MediaDisks::ORIGINALS)
             ->storeConversionsOnDisk(MediaDisks::PUBLIC)
             ->singleFile()
-            ->acceptsMimeTypes(self::IMAGE_MIME_TYPES);
+            ->acceptsMimeTypes(ImageInspector::MIME_TYPES);
     }
 
     /**

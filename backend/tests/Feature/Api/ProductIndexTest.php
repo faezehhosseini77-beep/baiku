@@ -362,13 +362,13 @@ class ProductIndexTest extends TestCase
         $large = $this->queriesFor('/api/v1/products?per_page=48');
         $tires = $this->queriesFor('/api/v1/products?category=tires&per_page=48&filter[rim]=17');
 
-        // count, page, category, brand, oil specs, matching variants, tire specs, oil variant specs
-        $this->assertSame(8, $small);
+        // count, page, category, brand, matching variants, photos, oil specs, tire specs, oil variant specs
+        $this->assertSame(9, $small);
         $this->assertSame($small, $large);
         // + category lookup and its children; - oil specs and oil variant specs
-        $this->assertLessThanOrEqual(8, $tires);
+        $this->assertLessThanOrEqual(9, $tires);
         // + category lookup and its children; - tire specs
-        $this->assertLessThanOrEqual(9, $this->queriesFor('/api/v1/products?category=oils&per_page=48'));
+        $this->assertLessThanOrEqual(10, $this->queriesFor('/api/v1/products?category=oils&per_page=48'));
     }
 
     /* ---------- helpers ---------- */

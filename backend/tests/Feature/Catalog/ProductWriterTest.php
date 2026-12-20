@@ -289,6 +289,34 @@ class ProductWriterTest extends TestCase
         $this->assertStringContainsString('100/80-17', $updated->search_text);
     }
 
+    public function test_update_never_writes_a_saved_variants_stock_but_sets_a_new_ones(): void
+    {
+        $category = Category::factory()->tire()->create();
+        $product = $this->writer->create($this->tirePayload($category));
+        $this->assertSame(5, $product->variants()->where('sku', 'T-90')->value('stock_quantity'), 'starting stock on create');
+
+        // a sale happens after the payload was built (stock 5 -> 3)
+        ProductVariant::query()->where('sku', 'T-90')->decrement('stock_quantity', 2);
+
+        $payload = $this->tirePayload($category);
+        $payload['variants'][0]['stock_quantity'] = 5; // stale value from the form
+        $payload['variants'][0]['price'] = 1_650_000;
+        $payload['variants'][] = [
+            'sku' => 'T-100',
+            'price' => 1_900_000,
+            'stock_quantity' => 7,
+            'is_active' => true,
+            'sort_order' => 2,
+            'tire' => ['size' => '100/80-17', 'width' => 100, 'aspect_ratio' => 80, 'rim_diameter' => 17, 'position' => 'rear', 'tube_type' => 'tubeless'],
+        ];
+        $this->writer->update($product, $payload);
+
+        $saved = ProductVariant::query()->where('sku', 'T-90')->firstOrFail();
+        $this->assertSame(3, $saved->stock_quantity, 'the sale stands');
+        $this->assertSame(1_650_000, $saved->price, 'other fields still update');
+        $this->assertSame(7, ProductVariant::query()->where('sku', 'T-100')->value('stock_quantity'), 'a new variant gets its starting stock');
+    }
+
     public function test_partial_update_keeps_variants_and_specs(): void
     {
         $category = Category::factory()->tire()->create();

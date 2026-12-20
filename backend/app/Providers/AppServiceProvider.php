@@ -48,6 +48,11 @@ class AppServiceProvider extends ServiceProvider
             max(1, (int) config('catalog.rate_limit_per_minute')),
         )->by($request->ip()));
 
+        // Health checks (stage 8-2): a separate counter, per IP, larger than the catalog's.
+        RateLimiter::for('health', fn (Request $request) => Limit::perMinute(
+            max(1, (int) config('catalog.health_rate_limit_per_minute')),
+        )->by('health:'.$request->ip()));
+
         // Cart quote (B-7-3): per signed-in user, otherwise per IP.
         RateLimiter::for('cart-quote', fn (Request $request) => Limit::perMinute(
             max(1, (int) config('catalog.cart_rate_limit_per_minute')),

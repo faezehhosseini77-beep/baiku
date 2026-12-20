@@ -8,10 +8,13 @@ use Dotenv\Dotenv;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\UsesSiteFixture;
 use Tests\TestCase;
 
 class CheckProductionCommandTest extends TestCase
 {
+    use UsesSiteFixture;
+
     private string $dir;
 
     protected function setUp(): void
@@ -22,6 +25,7 @@ class CheckProductionCommandTest extends TestCase
         $this->dir = sys_get_temp_dir().'/baiku-check-'.bin2hex(random_bytes(4));
         File::ensureDirectoryExists($this->dir.'/uploads');
         File::ensureDirectoryExists($this->dir.'/originals');
+        $this->useSiteFixture(); // a complete storefront build in its own temp folder
 
         $this->app->detectEnvironment(fn () => 'production');
         config([
@@ -75,6 +79,11 @@ class CheckProductionCommandTest extends TestCase
             'bracketed ipv6 stateful' => [fn () => config(['sanctum.stateful' => ['baiku-shop.ir', '[::1]:8000']]), '[::1]:8000'],
             'stateful misses the host' => [fn () => config(['sanctum.stateful' => ['other-shop.ir']]), 'در آن نیست'],
             'debug log level' => [fn () => config(['logging.channels.daily.level' => 'debug']), 'سطح لاگ (LOG_LEVEL)'],
+            'no site build' => [fn (self $t) => config(['site.path' => $t->dir.'/no-site']), 'پوشهٔ build پیدا نشد'],
+            'a page is missing' => [fn (self $t) => File::delete($t->siteDir.'/account.html'), 'account.html'],
+            'a page is empty' => [fn (self $t) => File::put($t->siteDir.'/product.html', ''), 'product.html'],
+            'no scripts in assets' => [fn (self $t) => File::cleanDirectory($t->siteDir.'/assets'), 'فایل JS ندارد'],
+            'pages build copied instead' => [fn (self $t) => File::put($t->siteDir.'/index.html', '<script type="module" src="/baiku/assets/main.js"></script>'), 'npm run build:site'],
             'missing upload folder' => [fn (self $t) => config(['filesystems.disks.'.MediaDisks::PUBLIC.'.root' => $t->dir.'/missing']), MediaDisks::PUBLIC],
         ];
     }

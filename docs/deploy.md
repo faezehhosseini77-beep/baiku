@@ -148,13 +148,13 @@ rm -rf backend/public/uploads && ln -sfn /var/www/baiku/shared/uploads backend/p
     ```bash
     php artisan baiku:check-production
     ```
-    باید هر ۱۲ مورد سبز و کد خروج ۰ باشد (APP_ENV و APP_DEBUG، APP_KEY، آدرس https با
-    دامنه‌ی واقعی، تنظیمات کوکی session، SANCTUM_STATEFUL_DOMAINS، سطح لاگ، اتصال دیتابیس
-    و پوشه‌های نوشتنی). در غیر این صورت فعال نکنید. build فروشگاه را این دستور نمی‌سنجد:
-    ```bash
-    ls public/site/index.html public/site/assets | head -3
-    ```
-    (بدون build، صفحه‌های فروشگاه `503` می‌دهند.)
+    باید هر ۱۳ مورد سبز و کد خروج ۰ باشد (APP_ENV و APP_DEBUG، APP_KEY، آدرس https با
+    دامنه‌ی واقعی، تنظیمات کوکی session، SANCTUM_STATEFUL_DOMAINS، سطح لاگ، اتصال دیتابیس،
+    پوشه‌های نوشتنی و build فروشگاه). در غیر این صورت فعال نکنید.
+    مورد build فروشگاه می‌سنجد که همه‌ی صفحه‌های `config/site.php` در `public/site` باشند و
+    خالی نباشند، `public/site/assets` فایل JS داشته باشد، و `index.html` با base درست
+    (`/site/`) ساخته شده باشد؛ یعنی خروجی `npm run build` (برای GitHub Pages، base `/baiku/`)
+    به‌جای آن کپی نشده باشد. بدون build درست، صفحه‌های فروشگاه `503` می‌دهند یا خالی می‌مانند.
 11. **فعال‌سازی** (اتمی):
     ```bash
     ln -sfn /var/www/baiku/releases/2026-12-20-1530 /var/www/baiku/current.tmp

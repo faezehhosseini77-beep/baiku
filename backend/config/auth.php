@@ -41,6 +41,9 @@ return [
         'web' => [
             'driver' => 'session',
             'provider' => 'users',
+            // Stage 9-5, decision 7: customers stay signed in this long after an SMS code
+            // (remember-me cookie), instead of Laravel's default of about 400 days.
+            'remember' => (int) env('AUTH_REMEMBER_MINUTES', 60 * 24 * 30),
         ],
     ],
 
@@ -113,19 +116,5 @@ return [
     */
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
-
-    /*
-    |--------------------------------------------------------------------------
-    | BAIKU: sign-in rate limits (decision, stage 5)
-    |--------------------------------------------------------------------------
-    |
-    | login: attempts per minute per email + IP. register: sign-ups per hour per IP.
-    |
-    */
-
-    'rate_limits' => [
-        'login_per_minute' => (int) env('AUTH_LOGIN_PER_MINUTE', 5),
-        'register_per_hour' => (int) env('AUTH_REGISTER_PER_HOUR', 10),
-    ],
 
 ];

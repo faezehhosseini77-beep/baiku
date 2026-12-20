@@ -45,6 +45,17 @@ class User extends Authenticatable implements FilamentUser
         ];
     }
 
+    /**
+     * Customers sign in by SMS code and have no password (stage 9-5). Laravel's remember-me
+     * refuses a user whose password is not a string, so an empty string stands in for null.
+     * It never passes a password check (Hash::check against an empty hash is false), and the
+     * remember-me cookie still needs the user's random remember_token, rotated on logout.
+     */
+    public function getAuthPassword(): string
+    {
+        return (string) $this->password;
+    }
+
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);

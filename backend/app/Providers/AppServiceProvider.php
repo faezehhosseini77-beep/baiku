@@ -5,12 +5,12 @@ namespace App\Providers;
 use App\Services\Sms\SmsSender;
 use App\Support\Media\MediaDisks;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 class AppServiceProvider extends ServiceProvider
@@ -76,14 +76,27 @@ class AppServiceProvider extends ServiceProvider
             max(1, (int) config('catalog.order_rate_limit_per_minute')),
         )->by('user:'.$request->user()?->getAuthIdentifier()));
 
-        // Sign-in: a few attempts per minute for one email from one IP (guessing passwords),
-        // and a few sign-ups per hour from one IP (mass account creation).
-        RateLimiter::for('login', fn (Request $request) => Limit::perMinute(
-            max(1, (int) config('auth.rate_limits.login_per_minute')),
-        )->by(Str::lower(trim((string) $request->input('email'))).'|'.$request->ip()));
+        // Customer sign-in (stage 9-5, decision 4). Per IP: a few code requests an hour (one
+        // address texting many numbers) and a few code checks a minute (guessing). The limits
+        // per number and for the whole shop are in OtpService. Persian 429 with Retry-After.
+        RateLimiter::for('otp-send', fn (Request $request) => Limit::perHour(
+            max(1, (int) config('otp.send_per_ip_hourly')),
+        )->by('otp-send:'.$request->ip())->response(self::tooManyOtpRequests(...)));
 
-        RateLimiter::for('register', fn (Request $request) => Limit::perHour(
-            max(1, (int) config('auth.rate_limits.register_per_hour')),
-        )->by($request->ip()));
+        RateLimiter::for('otp-verify', fn (Request $request) => Limit::perMinute(
+            max(1, (int) config('otp.verify_per_ip_minute')),
+        )->by('otp-verify:'.$request->ip())->response(self::tooManyOtpRequests(...)));
+    }
+
+    /**
+     * @param  array<string, string>  $headers  Retry-After and the X-RateLimit headers
+     */
+    private static function tooManyOtpRequests(Request $request, array $headers): JsonResponse
+    {
+        return response()->json([
+            'message' => 'درخواست‌های زیادی از این اتصال آمده است؛ کمی بعد دوباره تلاش کنید.',
+            'reason' => 'ip_limit',
+            'retry_after' => (int) ($headers['Retry-After'] ?? 60),
+        ], 429, $headers);
     }
 }

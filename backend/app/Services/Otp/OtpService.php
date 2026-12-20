@@ -78,8 +78,11 @@ final class OtpService
 
     /**
      * Checks a code typed by the customer (Persian or Arabic digits and spaces are fine).
+     *
+     * With $consume false a right code is confirmed but stays usable (the sign-up step that
+     * still needs the customer's name, stage 9-5); a wrong code always counts as a try.
      */
-    public function verify(string $phone, string $code): OtpCheck
+    public function verify(string $phone, string $code, bool $consume = true): OtpCheck
     {
         $code = preg_replace('/\s+/u', '', strtr($code, [
             '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4', '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
@@ -108,6 +111,10 @@ final class OtpService
             return (int) OtpCode::query()->whereKey($row->id)->value('attempts') >= $max
                 ? OtpCheck::Locked
                 : OtpCheck::WrongCode;
+        }
+
+        if (! $consume) {
+            return OtpCheck::Verified;
         }
 
         // Atomic: of two requests with the same right code, only one can use it.

@@ -5,7 +5,7 @@ namespace App\Services\Otp;
 /** The outcome of checking a login code (stage 9-4). */
 enum OtpCheck: string
 {
-    /** Right code, now used up: the number is proven. */
+    /** Right code: the number is proven (and the code used up, unless checked without consuming). */
     case Verified = 'verified';
 
     /** Wrong code; tries are left. */

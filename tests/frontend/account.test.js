@@ -139,3 +139,17 @@ test("an expired session on the orders page asks for sign-in", async () => {
   const { shop } = fakeServer(() => json(401, { message: "Unauthenticated." }));
   await assert.rejects(shop.orders(), (error) => accountError(error).needsLogin);
 });
+
+test("no page hides a .btn-* element with the hidden class (.btn-* is unlayered and would win)", async () => {
+  const { readFileSync, readdirSync } = await import("node:fs");
+  const pages = readdirSync(".").filter((f) => f.endsWith(".html"));
+  const offenders = [];
+  for (const page of pages) {
+    for (const [, cls] of readFileSync(page, "utf8").matchAll(/class="([^"]*)"/g)) {
+      const tokens = cls.split(/\s+/);
+      if (tokens.includes("hidden") && tokens.some((t) => /^btn-/.test(t))) offenders.push(`${page}: ${cls}`);
+    }
+  }
+  assert.deepEqual(offenders, []);
+  assert.match(readFileSync("account.html", "utf8"), /id="orders-more" hidden /, "the more button starts hidden by attribute");
+});

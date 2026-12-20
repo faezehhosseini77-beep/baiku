@@ -53,7 +53,7 @@ function showFor(nextUser) {
   document.getElementById("profile-email").textContent = user?.email ?? "";
   ordersStatus.textContent = "";
   ordersEmpty.classList.add("hidden");
-  moreBtn.classList.add("hidden");
+  moreBtn.hidden = true;
 
   loadingEl.classList.add("hidden");
   guestEl.classList.toggle("hidden", Boolean(user));
@@ -119,7 +119,8 @@ function renderList() {
     )
     .join("");
   ordersEmpty.classList.toggle("hidden", !listLoaded || orders.length > 0);
-  moreBtn.classList.toggle("hidden", !listLoaded || page >= lastPage);
+  // ویژگی hidden، نه کلاس: ‎.btn-outline‎ خارج از ‎@layer‎ است و display آن بر کلاس hidden غلبه می‌کند
+  moreBtn.hidden = !listLoaded || page >= lastPage;
 }
 
 async function loadMore() {

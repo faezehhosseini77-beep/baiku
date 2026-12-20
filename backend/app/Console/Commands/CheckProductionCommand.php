@@ -75,6 +75,7 @@ class CheckProductionCommand extends Command
             'پوشه‌های نوشتنی' => $this->writableProblem(),
             'build فروشگاه (npm run build:site)' => $this->siteBuildProblem(),
             'سرویس پیامک (SMS_DRIVER)' => $this->smsProblem(),
+            'درگاه پرداخت (PAYMENT_DRIVER)' => $this->paymentProblem(),
         ];
     }
 
@@ -208,6 +209,29 @@ class CheckProductionCommand extends Command
 
         if (! is_string(config("sms.drivers.{$driver}"))) {
             return "درایور «{$driver}» در config/sms.php تعریف نشده است.";
+        }
+
+        return null;
+    }
+
+    private function paymentProblem(): ?string
+    {
+        $driver = (string) config('payment.driver');
+
+        if ($driver === '') {
+            return 'خالی است؛ درگاه پرداخت واقعی را تنظیم کنید.';
+        }
+
+        if (in_array($driver, (array) config('payment.development_drivers'), true)) {
+            return "«{$driver}» پول واقعی نمی‌گیرد و فقط برای توسعه و تست است؛ سفارش‌ها پرداخت نمی‌شوند.";
+        }
+
+        if (! is_string(config("payment.drivers.{$driver}"))) {
+            return "درایور «{$driver}» در config/payment.php تعریف نشده است.";
+        }
+
+        if ((int) config('payment.hold_minutes') < 5) {
+            return 'PAYMENT_HOLD_MINUTES کمتر از ۵ دقیقه است؛ مشتری فرصت پرداخت ندارد.';
         }
 
         return null;

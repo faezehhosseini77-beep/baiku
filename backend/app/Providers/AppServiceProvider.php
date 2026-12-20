@@ -7,6 +7,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 
@@ -33,6 +34,12 @@ class AppServiceProvider extends ServiceProvider
 
         DB::prohibitDestructiveCommands(! ($this->app->runningUnitTests() && $isTestDatabase));
 
+        // Stage 8-1: in production every generated URL (redirects, Filament assets, signed
+        // Livewire upload URLs) uses https, even when TLS ends at a proxy in front of PHP.
+        if ($this->app->isProduction()) {
+            URL::forceScheme('https');
+        }
+
         // Stage 6 decision 3: uploaded originals only on the private disk, public files only re-encoded.
         MediaDisks::guard();
 
@@ -40,6 +47,11 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('catalog', fn (Request $request) => Limit::perMinute(
             max(1, (int) config('catalog.rate_limit_per_minute')),
         )->by($request->ip()));
+
+        // Health checks (stage 8-2): a separate counter, per IP, larger than the catalog's.
+        RateLimiter::for('health', fn (Request $request) => Limit::perMinute(
+            max(1, (int) config('catalog.health_rate_limit_per_minute')),
+        )->by('health:'.$request->ip()));
 
         // Cart quote (B-7-3): per signed-in user, otherwise per IP.
         RateLimiter::for('cart-quote', fn (Request $request) => Limit::perMinute(

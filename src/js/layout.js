@@ -5,16 +5,18 @@
   و این فایل آن‌ها را پر می‌کند. اگر منو یا فوتر را بخواهید عوض کنید فقط همین‌جا را ویرایش کنید.
 */
 
+import { page, pageName } from "./links.js";
+
 // گزینه‌های منوی «دسته‌بندی محصولات» (هر کدام یک صفحه‌ی واقعی دارند)
 export const CATEGORIES = [
-  { label: "لاستیک", href: "./tires.html", mark: "輪" },
-  { label: "روغن", href: "./oils.html", mark: "油" },
-  { label: "قطعات یدکی موتور", href: "./parts.html", mark: "部" },
-  { label: "اکسسوری", href: "./accessories.html", mark: "装" },
+  { label: "لاستیک", href: page("tires.html"), mark: "輪" },
+  { label: "روغن", href: page("oils.html"), mark: "油" },
+  { label: "قطعات یدکی موتور", href: page("parts.html"), mark: "部" },
+  { label: "اکسسوری", href: page("accessories.html"), mark: "装" },
 ];
 
-const page = location.pathname.split("/").pop() || "index.html";
-const inCategory = ["tires.html", "oils.html", "parts.html", "accessories.html", "product.html"].includes(page);
+const current = pageName(location.pathname);
+const inCategory = ["tires.html", "oils.html", "parts.html", "accessories.html", "product.html"].includes(current);
 
 /* ---------- لوگوی BAIKU ----------
    فایل لوگو: src/image/logo.png (نسبت اصلی ۶۴۰×۳۴۵ حفظ می‌شود؛ فقط ارتفاع تعیین می‌شود و عرض خودکار است).
@@ -50,14 +52,14 @@ const header = `
       <button type="button" id="menu-toggle" class="lg:hidden ${iconBtn}" aria-label="باز کردن منو" aria-expanded="false" aria-controls="mobile-menu">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
-      <a href="./index.html" class="shrink-0" aria-label="BAIKU - صفحه اصلی">${logoImg("h-12 sm:h-14")}</a>
+      <a href="${page("index.html")}" class="shrink-0" aria-label="BAIKU - صفحه اصلی">${logoImg("h-12 sm:h-14")}</a>
     </div>
 
     <!-- منوی اصلی (دسکتاپ): فقط چهار بخش -->
     <nav class="hidden lg:flex items-center gap-x-10" aria-label="منوی اصلی">
-      ${navLink("./index.html", "خانه", page === "index.html")}
+      ${navLink(page("index.html"), "خانه", current === "index.html")}
       ${dropdown()}
-      ${navLink("./index.html#about", "درباره BAIKU", false)}
+      ${navLink(page("index.html#about"), "درباره BAIKU", false)}
       ${navLink("#contact", "تماس با ما", false)}
     </nav>
 
@@ -76,7 +78,7 @@ const header = `
             <p data-account-fullname class="font-bold text-sm truncate"></p>
             <p data-account-email dir="ltr" class="text-[11px] text-bk-muted truncate text-right"></p>
           </div>
-          <a href="./account.html" id="account-orders" role="menuitem" class="flex items-center w-full px-4 h-11 text-sm text-right hover:bg-bk-red hover:text-white transition border-b border-bk-line">سفارش‌های من</a>
+          <a href="${page("account.html")}" id="account-orders" role="menuitem" class="flex items-center w-full px-4 h-11 text-sm text-right hover:bg-bk-red hover:text-white transition border-b border-bk-line">سفارش‌های من</a>
           <button type="button" id="account-logout" role="menuitem" class="w-full px-4 h-11 text-sm text-right hover:bg-bk-red hover:text-white transition cursor-pointer disabled:opacity-50 disabled:cursor-wait">خروج از حساب</button>
           <p id="account-error" role="alert" class="hidden px-4 pb-3 text-[11px] text-bk-red"></p>
         </div>
@@ -106,9 +108,9 @@ const header = `
       <button type="button" data-mobile-close class="${iconBtn}" aria-label="بستن منو">✕</button>
     </div>
     <div class="flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-y-1">
-      <a href="./index.html" class="py-3 text-sm font-bold border-b border-bk-line ${page === "index.html" ? "underline decoration-bk-red decoration-2 underline-offset-8" : ""}">خانه</a>
+      <a href="${page("index.html")}" class="py-3 text-sm font-bold border-b border-bk-line ${current === "index.html" ? "underline decoration-bk-red decoration-2 underline-offset-8" : ""}">خانه</a>
       <div class="py-3 border-b border-bk-line">${dropdown()}</div>
-      <a href="./index.html#about" class="py-3 text-sm font-bold border-b border-bk-line">درباره BAIKU</a>
+      <a href="${page("index.html#about")}" class="py-3 text-sm font-bold border-b border-bk-line">درباره BAIKU</a>
       <a href="#contact" class="py-3 text-sm font-bold">تماس با ما</a>
     </div>
   </nav>`;
@@ -139,8 +141,8 @@ const footer = `
       <div>
         <h3 class="font-fa mb-4">راهنما</h3>
         <ul class="space-y-3 text-sm text-bk-muted">
-          <li><a href="./guide.html#tire-size" class="${link}">راهنمای انتخاب لاستیک</a></li>
-          <li><a href="./guide.html#oil-grade" class="${link}">راهنمای انتخاب روغن</a></li>
+          <li><a href="${page("guide.html#tire-size")}" class="${link}">راهنمای انتخاب لاستیک</a></li>
+          <li><a href="${page("guide.html#oil-grade")}" class="${link}">راهنمای انتخاب روغن</a></li>
           <li><a href="#" class="${link}">سوالات متداول</a></li>
           <li><a href="#" class="${link}">حریم خصوصی</a></li>
         </ul>

@@ -10,6 +10,7 @@
     5. Enter بدون انتخاب پیشنهاد، به صفحه‌ی دسته‌ای می‌رود که نتیجه‌ی بیشتری دارد
 */
 import { fetchProducts } from "./api.js";
+import { productUrl } from "./links.js";
 import { formatPrice, escapeHtml } from "./utils.js";
 import { getSpec } from "./product-card.js";
 import { describeError } from "./ui/load-state.js";
@@ -28,7 +29,7 @@ const row = (href, inner) =>
   `<a href="${href}" data-sug class="flex items-center gap-x-3 px-3 py-2.5 hover:bg-bk-red/10 focus:bg-bk-red/10 data-[active=true]:bg-bk-red/15 outline-none">${inner}</a>`;
 
 function productRow(p) {
-  const href = `./product.html?id=${encodeURIComponent(p.id)}`; // صفحه‌ی جزئیات محصول
+  const href = productUrl(p.id); // صفحه‌ی جزئیات محصول
   return row(
     href,
     `<img src="${escapeHtml(p.image)}" alt="" class="w-11 h-11 object-cover bg-bk-bg shrink-0" />

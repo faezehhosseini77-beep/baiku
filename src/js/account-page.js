@@ -8,6 +8,7 @@
 */
 import "./common.js";
 import { session } from "./session.js";
+import { page as pageUrl } from "./links.js";
 import { createShopApi } from "./shop-api.js";
 import { accountError, formatOrderDate, orderDetailView, orderFromSearch, statusTone } from "./account-state.js";
 import { escapeHtml, formatPrice } from "./utils.js";
@@ -28,7 +29,7 @@ const orderBody = document.getElementById("order-body");
 
 const money = (n) => `${formatPrice(n ?? 0)} تومان`;
 const badge = (order) => `<span class="inline-block border px-2 py-0.5 text-[11px] font-bold ${statusTone(order.status)}">${escapeHtml(order.statusLabel ?? "")}</span>`;
-const orderHref = (number) => `./account.html?order=${encodeURIComponent(number)}`;
+const orderHref = (number) => pageUrl(`account.html?order=${encodeURIComponent(number)}`);
 
 let user = null;
 let orders = []; // سفارش‌های بارگذاری‌شده

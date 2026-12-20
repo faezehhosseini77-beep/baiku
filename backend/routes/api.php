@@ -3,21 +3,19 @@
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CartController;
 use App\Http\Controllers\Api\V1\CategoryController;
+use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Middleware\RequireSpaSession;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
+    // Uptime monitors (stage 8-2): its own, larger per-IP limit, so monitoring never
+    // shares the catalog's 60/min and never gets a 429 from it.
+    Route::get('/health', HealthController::class)->middleware('throttle:health')->name('health');
+
     // Public catalog: 60 requests per minute per IP.
     Route::middleware('throttle:catalog')->group(function () {
-        Route::get('/health', function () {
-            return response()->json([
-                'status' => 'ok',
-                'app' => config('app.name'),
-            ]);
-        })->name('health');
-
         Route::get('/categories', [CategoryController::class, 'index'])->name('categories.index');
         Route::get('/categories/{slug}/filters', [CategoryController::class, 'filters'])->name('categories.filters');
         Route::get('/products', [ProductController::class, 'index'])->name('products.index');

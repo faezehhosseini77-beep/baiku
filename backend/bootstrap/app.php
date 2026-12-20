@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Middleware\ForceHttps;
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -17,6 +19,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // later the real host) get cookies, a session and CSRF protection on /api.
         // Every other caller stays stateless, as the public catalog is today.
         $middleware->statefulApi();
+
+        // Stage 8-1. Appended after TrustProxies, so request->secure() honours trusted
+        // proxies. SecurityHeaders comes first so it also wraps ForceHttps' redirect.
+        $middleware->append([SecurityHeaders::class, ForceHttps::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

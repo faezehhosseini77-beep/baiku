@@ -16,9 +16,11 @@ class HealthTest extends TestCase
         $this->getJson('/api/v1/health')
             ->assertOk()
             ->assertHeader('Content-Type', 'application/json')
+            ->assertHeader('Cache-Control', 'no-store, private')
             ->assertExactJson([
                 'status' => 'ok',
                 'app' => $appName,
+                'database' => 'ok',
             ]);
     }
 

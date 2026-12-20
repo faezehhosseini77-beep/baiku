@@ -10,6 +10,7 @@
   API فاق را فقط روی سایزهای متریک تطبیق می‌دهد، پس با انتخاب فاق، سایز اینچی هیچ‌وقت نمی‌آید.
 */
 import { stateToUrl, emptyState } from "./listing-state.js";
+import { page } from "./links.js";
 
 export const WIDTH_OPTIONS = [
   "70", "80", "90", "100", "110", "120",
@@ -47,7 +48,7 @@ export function finderState(sel) {
 // لینک «مشاهده‌ی همه» با همان فیلترها در صفحه‌ی لاستیک
 export function listingHref(sel) {
   const query = stateToUrl(finderState(sel));
-  return `./tires.html${query ? `?${query}` : ""}`;
+  return page(`tires.html${query ? `?${query}` : ""}`);
 }
 
 export function summaryText(sel) {

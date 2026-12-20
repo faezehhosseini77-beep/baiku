@@ -18,6 +18,7 @@ import { STORAGE_KEY, addItem, applyQuote, capOf, cartCount, changeQty, droppedN
 import { TAX_NOTE, cartView } from "./checkout-state.js";
 import { createShopApi } from "./shop-api.js";
 import { session } from "./session.js";
+import { page } from "./links.js";
 import { LOGIN_FIELDS, REGISTER_FIELDS, formErrors, readForm, shortName } from "./auth-state.js";
 
 /* ---------- وضعیت سبد (از localStorage خوانده می‌شود تا بعد از رفرش بماند) ---------- */
@@ -515,7 +516,7 @@ window.Cart = {
 /* ---------- ادامه‌ی خرید ---------- */
 checkoutBtn.addEventListener("click", () => {
   if (!items.length) return;
-  location.href = "./checkout.html";
+  location.href = page("checkout.html");
 });
 
 render();

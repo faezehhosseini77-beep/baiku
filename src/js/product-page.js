@@ -1,7 +1,8 @@
-// فقط برای صفحه‌ی جزئیات محصول (product.html?id=<slug>&variant=<id>)
+// فقط برای صفحه‌ی جزئیات محصول (/product/<slug>?variant=<id>، یا product.html?id=<slug> در توسعه و Pages)
 import "./common.js"; // منو، جستجو، سبد خرید و ورود
 import { bikes } from "../data/bikes.js"; // سازگاری تأییدشده هنوز محلی است
 import { fetchProduct, fetchProducts } from "./api.js";
+import { page } from "./links.js";
 import { productCard, attachCardEvents, getSpec } from "./product-card.js";
 import { SPEC_ROWS, specHtml } from "./specs.js";
 import { cartLine } from "./cart-store.js";
@@ -10,9 +11,9 @@ import { mountLoader, skeletonLines } from "./ui/states.js";
 import { formatPrice, escapeHtml } from "./utils.js";
 
 const root = document.getElementById("product-root");
-const slug = slugFromUrl(location.search);
+const slug = slugFromUrl(location.search, location.pathname);
 
-const PAGE = { tire: "./tires.html", oil: "./oils.html" };
+const PAGE = { tire: page("tires.html"), oil: page("oils.html") };
 const CATEGORY_LABEL = { tire: "لاستیک موتورسیکلت", oil: "روغن موتور" };
 const link = "hover:underline hover:decoration-bk-red hover:decoration-2 hover:underline-offset-4 transition";
 
@@ -23,8 +24,8 @@ function notFoundHtml() {
     <div class="max-w-350 mx-auto px-4 sm:px-6 lg:px-8 py-20 text-center" data-not-found>
       <p class="text-lg font-bold mb-2">این محصول پیدا نشد</p>
       <p class="text-sm text-bk-muted mb-6">ممکن است آدرس اشتباه باشد یا محصول از فهرست حذف شده باشد.</p>
-      <a href="./tires.html" class="btn-primary h-11 px-6 text-sm inline-flex">لاستیک‌ها</a>
-      <a href="./oils.html" class="btn-outline h-11 px-6 text-sm inline-flex mr-2">روغن‌ها</a>
+      <a href="${page("tires.html")}" class="btn-primary h-11 px-6 text-sm inline-flex">لاستیک‌ها</a>
+      <a href="${page("oils.html")}" class="btn-outline h-11 px-6 text-sm inline-flex mr-2">روغن‌ها</a>
     </div>`;
 }
 
@@ -183,7 +184,7 @@ function start(product) {
   root.innerHTML = `
     <section class="border-b border-bk-line bg-bk-surface">
       <nav aria-label="مسیر صفحه" class="max-w-350 mx-auto px-4 sm:px-6 lg:px-8 py-4 text-xs text-bk-muted">
-        <a href="./index.html" class="${link}">خانه</a><span class="mx-2">/</span>
+        <a href="${page("index.html")}" class="${link}">خانه</a><span class="mx-2">/</span>
         ${PAGE[p.category] ? `<a href="${PAGE[p.category]}" class="${link}">${CATEGORY_LABEL[p.category]}</a><span class="mx-2">/</span>` : ""}
         <span class="text-bk-fg">${escapeHtml(p.name)}</span>
       </nav>
@@ -217,7 +218,7 @@ function start(product) {
       <div class="bk-card p-4 sm:p-6">
         <h2 class="font-fa mb-4 flex items-center gap-x-3"><span class="speed-stripes" aria-hidden="true"></span>سازگاری با موتورسیکلت</h2>
         <div id="compatibility">${compatibilityHtml()}</div>
-        <a href="./index.html#finder" class="btn-outline h-10 px-4 text-xs mt-4 inline-flex">یابنده‌ی محصول مناسب</a>
+        <a href="${page("index.html#finder")}" class="btn-outline h-10 px-4 text-xs mt-4 inline-flex">یابنده‌ی محصول مناسب</a>
       </div>
     </section>
 

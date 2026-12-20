@@ -7,12 +7,13 @@
   - Enter منتظر debounce نمی‌ماند (flush)
 */
 import { normalizeText, compactText } from "./utils.js";
+import { page } from "./links.js";
 
 export const MIN_CHARS = 2;
 export const DEBOUNCE_MS = 300;
 export const SUGGEST_PER_PAGE = 6;
 
-export const PAGE = { tire: "./tires.html", oil: "./oils.html" };
+export const PAGE = { tire: page("tires.html"), oil: page("oils.html") };
 
 // متن قابل جستجو یا null اگر هنوز کوتاه است
 export function searchable(raw) {

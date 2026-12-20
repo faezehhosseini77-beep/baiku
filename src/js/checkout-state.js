@@ -111,6 +111,17 @@ export function validateAddress(values) {
   return errors;
 }
 
+/*
+  موبایل گیرنده از حساب (مرحله‌ی ۹-۶): فقط وقتی خانه خالی است و کاربر خودش چیزی در آن
+  ننوشته است؛ گیرنده می‌تواند کس دیگری باشد، پس همیشه قابل تغییر می‌ماند.
+  → شماره برای گذاشتن در خانه، یا null یعنی دست نزن
+*/
+export function mobilePrefill(currentValue, user, edited = false) {
+  if (edited || String(currentValue ?? "").trim() !== "") return null;
+  const phone = digits(user?.phone);
+  return /^09\d{9}$/.test(phone) ? phone : null;
+}
+
 // مقدارهای فرم → فیلدهای نشانی API
 export function addressPayload(values) {
   const text = (name) => String(values[name] ?? "").trim();

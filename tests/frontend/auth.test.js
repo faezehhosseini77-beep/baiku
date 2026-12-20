@@ -2,9 +2,25 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ApiError } from "../../src/js/api.js";
 import { XSRF_HEADER, createAuthClient, csrfCookieUrl, readCookie } from "../../src/js/auth.js";
-import { LOGIN_FIELDS, REGISTER_FIELDS, formErrors, readForm, shortName, waitText } from "../../src/js/auth-state.js";
+import {
+  CODE_FIELDS,
+  PHONE_FIELDS,
+  accountLine,
+  clockText,
+  formErrors,
+  formatMobile,
+  normalizeCode,
+  normalizeMobile,
+  resendLabel,
+  secondsUntil,
+  sendErrors,
+  shortName,
+  verifyErrors,
+  waitText,
+} from "../../src/js/auth-state.js";
 
-const USER = { id: 7, name: "سارا", email: "sara@example.test" };
+const USER = { id: 7, name: "سارا", phone: "09121234567", email: null };
+const PHONE = "09121234567";
 const json = (status, body, headers = {}) =>
   new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { "Content-Type": "application/json", ...headers } });
 
@@ -51,22 +67,22 @@ test("readCookie finds and URL-decodes one cookie", () => {
 
 test("the first POST fetches the CSRF cookie first and sends it as X-XSRF-TOKEN", async () => {
   const server = fakeServer(() => json(200, { data: USER }));
-  const user = await client(server).login({ email: "sara@example.test", password: "secret-123" });
+  const user = await client(server).verifyCode({ phone: PHONE, code: "123456" });
 
   assert.deepEqual(user, USER);
-  assert.deepEqual(server.calls.map((c) => `${c.method} ${c.url}`), ["GET /sanctum/csrf-cookie", "POST /api/v1/auth/login"]);
-  const [csrf, login] = server.calls;
+  assert.deepEqual(server.calls.map((c) => `${c.method} ${c.url}`), ["GET /sanctum/csrf-cookie", "POST /api/v1/auth/otp/verify"]);
+  const [csrf, verify] = server.calls;
   assert.equal(csrf.credentials, "include");
-  assert.equal(login.credentials, "include");
-  assert.equal(login.headers[XSRF_HEADER], "tok=1", "decoded cookie value");
-  assert.equal(login.headers["Content-Type"], "application/json");
-  assert.deepEqual(login.body, { email: "sara@example.test", password: "secret-123" });
+  assert.equal(verify.credentials, "include");
+  assert.equal(verify.headers[XSRF_HEADER], "tok=1", "decoded cookie value");
+  assert.equal(verify.headers["Content-Type"], "application/json");
+  assert.deepEqual(verify.body, { phone: PHONE, code: "123456" }, "no empty name on a sign-in");
 });
 
 test("later POSTs reuse the cookie but always read its current value", async () => {
   const server = fakeServer(() => json(200, { data: USER }));
   const auth = client(server);
-  await auth.login({ email: "a@b.c", password: "x" });
+  await auth.sendCode(PHONE);
   server.setJar("XSRF-TOKEN=after-login"); // Laravel sets a new token after sign-in
   await auth.logout();
 
@@ -77,20 +93,20 @@ test("later POSTs reuse the cookie but always read its current value", async () 
 test("two POSTs at once share one CSRF request", async () => {
   const server = fakeServer(() => json(200, { data: USER }));
   const auth = client(server);
-  await Promise.all([auth.login({ email: "a@b.c", password: "x" }), auth.login({ email: "a@b.c", password: "x" })]);
+  await Promise.all([auth.sendCode(PHONE), auth.sendCode(PHONE)]);
   assert.equal(csrfCalls(server.calls).length, 1);
 });
 
 test("419: fetches a fresh cookie and retries exactly once", async () => {
   const server = fakeServer((call, calls) => (posts(calls).length === 1 ? json(419, { message: "CSRF token mismatch." }) : json(201, { data: USER })));
-  const user = await client(server).register({ name: "سارا", email: "sara@example.test", password: "p", password_confirmation: "p" });
+  const user = await client(server).verifyCode({ phone: PHONE, code: "123456", name: "سارا" });
 
   assert.deepEqual(user, USER);
   assert.deepEqual(server.calls.map((c) => c.method + " " + c.url), [
     "GET /sanctum/csrf-cookie",
-    "POST /api/v1/auth/register",
+    "POST /api/v1/auth/otp/verify",
     "GET /sanctum/csrf-cookie",
-    "POST /api/v1/auth/register",
+    "POST /api/v1/auth/otp/verify",
   ]);
   const [first, second] = posts(server.calls);
   assert.equal(first.headers[XSRF_HEADER], "tok=1");
@@ -100,15 +116,15 @@ test("419: fetches a fresh cookie and retries exactly once", async () => {
 
 test("419 twice: no third try, the error is reported", async () => {
   const server = fakeServer(() => json(419, { message: "CSRF token mismatch." }));
-  await assert.rejects(client(server).login({ email: "a@b.c", password: "x" }), (e) => e instanceof ApiError && e.kind === "csrf");
+  await assert.rejects(client(server).sendCode(PHONE), (e) => e instanceof ApiError && e.kind === "csrf");
   assert.equal(posts(server.calls).length, 2);
   assert.equal(csrfCalls(server.calls).length, 2);
 });
 
 test("other errors are not retried", async () => {
   for (const [status, kind] of [[422, "validation"], [429, "rate_limited"], [403, "forbidden"], [500, "server"]]) {
-    const server = fakeServer(() => json(status, { message: "x", errors: { email: ["ایمیل یا کلمه عبور درست نیست."] } }, { "Retry-After": "42" }));
-    await assert.rejects(client(server).login({ email: "a@b.c", password: "x" }), (e) => e.kind === kind);
+    const server = fakeServer(() => json(status, { message: "x", errors: { code: ["کد درست نیست."] } }, { "Retry-After": "42" }));
+    await assert.rejects(client(server).sendCode(PHONE), (e) => e.kind === kind);
     assert.equal(posts(server.calls).length, 1, `${status} sent once`);
   }
 });
@@ -122,10 +138,10 @@ test("a failed CSRF request is retried on the next submit", async () => {
   };
   const auth = createAuthClient({ fetchImpl, cookies: server.cookies, base: "/api/v1" });
 
-  await assert.rejects(auth.login({ email: "a@b.c", password: "x" }), (e) => e.kind === "network");
+  await assert.rejects(auth.sendCode(PHONE), (e) => e.kind === "network");
   assert.equal(posts(server.calls).length, 0, "no POST without a CSRF cookie");
   fail = false;
-  assert.deepEqual(await auth.login({ email: "a@b.c", password: "x" }), USER);
+  assert.deepEqual(await auth.verifyCode({ phone: PHONE, code: "123456" }), USER);
 });
 
 /* ---------- me / register / logout ---------- */
@@ -142,10 +158,31 @@ test("me: the user when signed in, null for a guest, an error otherwise; sends c
   await assert.rejects(client(fakeServer(() => json(500, {}))).me(), (e) => e.kind === "server");
 });
 
-test("register sends only the four fields", async () => {
+test("sendCode posts only the phone and returns the timers", async () => {
+  const server = fakeServer(() => json(200, { data: { expires_in: 120, resend_in: 60 } }));
+  assert.deepEqual(await client(server).sendCode(PHONE), { expires_in: 120, resend_in: 60 });
+  const [post] = posts(server.calls);
+  assert.equal(post.url, "/api/v1/auth/otp/send");
+  assert.deepEqual(post.body, { phone: PHONE });
+});
+
+test("verifyCode sends the name only when there is one, trimmed, and nothing else", async () => {
   const server = fakeServer(() => json(201, { data: USER }));
-  await client(server).register({ name: "n", email: "e@x.y", password: "p", password_confirmation: "p", role: "admin" });
-  assert.deepEqual(Object.keys(posts(server.calls)[0].body), ["name", "email", "password", "password_confirmation"]);
+  const auth = client(server);
+  await auth.verifyCode({ phone: PHONE, code: "123456", name: "  سارا محمدی  ", role: "admin" });
+  await auth.verifyCode({ phone: PHONE, code: "123456", name: "   " });
+  const [first, second] = posts(server.calls);
+  assert.deepEqual(first.body, { phone: PHONE, code: "123456", name: "سارا محمدی" });
+  assert.deepEqual(second.body, { phone: PHONE, code: "123456" });
+});
+
+test("the server's reason reaches the error (name_required, cooldown, not_a_customer)", async () => {
+  const fail = (status, body, headers) => client(fakeServer(() => json(status, body, headers))).verifyCode({ phone: PHONE, code: "123456" });
+  await assert.rejects(fail(422, { message: "x", reason: "name_required", errors: { name: ["n"] } }), (e) => e.kind === "validation" && e.reason === "name_required");
+  await assert.rejects(fail(429, { message: "x", reason: "cooldown" }, { "Retry-After": "40" }), (e) => e.reason === "cooldown" && e.retryAfter === 40);
+  await assert.rejects(fail(403, { message: "x", reason: "not_a_customer" }), (e) => e.kind === "forbidden" && e.reason === "not_a_customer");
+  await assert.rejects(fail(503, { message: "x" }), (e) => e.kind === "server" && e.status === 503 && e.reason === null);
+  await assert.rejects(fail(422, { message: "x", reason: 5, errors: {} }), (e) => e.reason === null, "only a string reason");
 });
 
 test("logout: 204 resolves, 401 (already signed out) also resolves", async () => {
@@ -164,7 +201,7 @@ test("nothing about the user is written to localStorage", async () => {
   try {
     const server = fakeServer(() => json(200, { data: USER }));
     const auth = client(server);
-    await auth.login({ email: "a@b.c", password: "x" });
+    await auth.sendCode(PHONE);
     await auth.me();
     await auth.logout();
   } finally {
@@ -173,46 +210,102 @@ test("nothing about the user is written to localStorage", async () => {
   assert.deepEqual(writes, []);
 });
 
+/* ---------- mobile number and code ---------- */
+
+test("normalizeMobile accepts the common spellings, like the server", () => {
+  for (const input of ["09121234567", "۰۹۱۲۱۲۳۴۵۶۷", "٠٩١٢١٢٣٤٥٦٧", "0912 123 4567", "0912-123-4567", "+989121234567", "+98 912 123 4567", "+9809121234567", "00989121234567", "989121234567", "9121234567", " ۰۹۱۲‌۱۲۳‌۴۵۶۷ ", "(0912) 123.4567"]) {
+    assert.equal(normalizeMobile(input), PHONE, JSON.stringify(input));
+  }
+  for (const input of ["", null, undefined, "0912123456", "091212345678", "02112345678", "+12025550123", "08121234567", "abc", "0912123456a", "0".repeat(40)]) {
+    assert.equal(normalizeMobile(input), null, JSON.stringify(input));
+  }
+  // like the server's 32-character cap: a valid number buried in padding is refused
+  assert.equal(normalizeMobile(`${" ".repeat(22)}09121234567`), null);
+  assert.equal(normalizeMobile(`${" ".repeat(21)}09121234567`), PHONE);
+});
+
+test("normalizeCode takes Persian digits and spaces and keeps six digits", () => {
+  assert.equal(normalizeCode("۱۲۳ ۴۵۶"), "123456");
+  assert.equal(normalizeCode("12-34-56-78"), "123456");
+  assert.equal(normalizeCode("٠١٢"), "012");
+  assert.equal(normalizeCode(null), "");
+});
+
+test("formatMobile and accountLine show the number in Persian digits", () => {
+  assert.equal(formatMobile(PHONE), "۰۹۱۲ ۱۲۳ ۴۵۶۷");
+  assert.equal(accountLine(USER), "۰۹۱۲ ۱۲۳ ۴۵۶۷");
+  assert.equal(accountLine({ name: "x", phone: null, email: "old@example.test" }), "old@example.test", "an account from before SMS sign-in");
+  assert.equal(accountLine(null), "");
+});
+
+test("resend countdown and expiry clock", () => {
+  assert.equal(clockText(75), "۱:۱۵");
+  assert.equal(clockText(5), "۰:۰۵");
+  assert.equal(clockText(-3), "۰:۰۰");
+  assert.equal(resendLabel(59), "ارسال دوباره‌ی کد تا ۰:۵۹");
+  assert.equal(resendLabel(0), "ارسال دوباره‌ی کد");
+  assert.equal(secondsUntil(10_500, 10_000), 1, "rounded up: never shows 0 while still waiting");
+  assert.equal(secondsUntil(9_000, 10_000), 0);
+});
+
+test("sendErrors: a cooldown moves on to the code step instead of an error", () => {
+  assert.deepEqual(sendErrors(new ApiError("rate_limited", "x", { reason: "cooldown", retryAfter: 40 })), { fields: {}, general: null, cooldown: 40 });
+
+  const phoneHourly = sendErrors(new ApiError("rate_limited", "x", { reason: "phone_hourly", retryAfter: 3000 }));
+  assert.equal(phoneHourly.cooldown, 0);
+  assert.equal(phoneHourly.general, "تعداد تلاش‌ها زیاد بود. لطفاً حدود ۵۰ دقیقه دیگر دوباره امتحان کنید.");
+  assert.match(sendErrors(new ApiError("rate_limited", "x", { reason: "global_daily" })).general, /موقتاً ممکن نیست/);
+  assert.match(sendErrors(new ApiError("server", "x", { status: 503 })).general, /ارسال پیامک ممکن نشد/);
+  assert.match(sendErrors(new ApiError("server", "x", { status: 500 })).general, /خطایی در سرور/);
+  assert.deepEqual(sendErrors(new ApiError("validation", "x", { errors: { phone: ["شماره درست نیست."] } })).fields, { phone: "شماره درست نیست." });
+});
+
+test("verifyErrors: name step, wrong, expired and locked codes, staff numbers", () => {
+  const v = (kind, extra) => verifyErrors(new ApiError(kind, "x", extra));
+
+  assert.deepEqual(v("validation", { reason: "name_required", errors: { name: ["نام را وارد کنید."] } }), { fields: {}, general: null, needName: true, needNewCode: false });
+
+  const wrong = v("validation", { reason: "wrong_code", errors: { code: ["کد درست نیست."] } });
+  assert.deepEqual(wrong, { fields: { code: "کد درست نیست." }, general: null, needName: false, needNewCode: false });
+
+  for (const reason of ["expired", "locked"]) {
+    const result = v("validation", { reason, errors: { code: ["کد تازه بگیرید."] } });
+    assert.equal(result.needNewCode, true, reason);
+    assert.equal(result.fields.code, "کد تازه بگیرید.");
+  }
+
+  assert.equal(v("forbidden", { reason: "not_a_customer" }).general, "این شماره برای ورود به فروشگاه قابل استفاده نیست.");
+  assert.deepEqual(v("validation", { errors: { name: ["نام باید دست‌کم ۲ حرف باشد."] } }).fields, { name: "نام باید دست‌کم ۲ حرف باشد." });
+  assert.match(v("rate_limited", { reason: "ip_limit", retryAfter: 30 }).general, /۳۰ ثانیه/);
+});
+
 /* ---------- form errors ---------- */
 
 test("validation errors go next to their field, first message only", () => {
-  const error = new ApiError("validation", "x", {
-    status: 422,
-    errors: { email: ["ایمیل معتبر نیست."], password: ["کلمه عبور باید حداقل ۸ نویسه باشد.", "تکرار کلمه عبور با خودش یکی نیست."] },
-  });
-  assert.deepEqual(formErrors(error, REGISTER_FIELDS), {
-    fields: { email: "ایمیل معتبر نیست.", password: "کلمه عبور باید حداقل ۸ نویسه باشد." },
-    general: null,
-  });
+  const error = new ApiError("validation", "x", { status: 422, errors: { code: ["کد باید ۶ رقم باشد.", "دوم"], name: ["نام درست نیست."] } });
+  assert.deepEqual(formErrors(error, CODE_FIELDS), { fields: { code: "کد باید ۶ رقم باشد.", name: "نام درست نیست." }, general: null });
 });
 
 test("a field the form does not show becomes the general message", () => {
-  const error = new ApiError("validation", "x", { errors: { name: ["نام را وارد کنید."], email: ["ایمیل را وارد کنید."] } });
-  assert.deepEqual(formErrors(error, LOGIN_FIELDS), { fields: { email: "ایمیل را وارد کنید." }, general: "نام را وارد کنید." });
-  assert.equal(formErrors(new ApiError("validation", "x", { errors: {} }), LOGIN_FIELDS).general, "اطلاعات واردشده درست نیست.");
+  const error = new ApiError("validation", "x", { errors: { code: ["کد را وارد کنید."], phone: ["شماره را وارد کنید."] } });
+  assert.deepEqual(formErrors(error, PHONE_FIELDS), { fields: { phone: "شماره را وارد کنید." }, general: "کد را وارد کنید." });
+  assert.equal(formErrors(new ApiError("validation", "x", { errors: {} }), PHONE_FIELDS).general, "اطلاعات واردشده درست نیست.");
 });
 
 test("other errors get one Persian message", () => {
   const general = (kind, extra) => formErrors(new ApiError(kind, "server text", extra)).general;
   assert.equal(general("rate_limited", { retryAfter: 42 }), "تعداد تلاش‌ها زیاد بود. لطفاً ۴۲ ثانیه دیگر دوباره امتحان کنید.");
-  assert.equal(general("rate_limited", { retryAfter: 3000 }), "تعداد تلاش‌ها زیاد بود. لطفاً حدود ۵۰ دقیقه دیگر دوباره امتحان کنید.");
   assert.match(general("csrf"), /نشست شما منقضی شده/);
   assert.equal(general("forbidden"), "server text");
   assert.match(general("network"), /اتصال به سرور برقرار نشد/);
   assert.match(general("timeout"), /طول کشید/);
   assert.match(general("server"), /خطایی در سرور/);
   assert.equal(formErrors(new Error("boom")).general, "انجام نشد. دوباره امتحان کنید.");
-  for (const kind of ["rate_limited", "csrf", "network"]) assert.deepEqual(formErrors(new ApiError(kind, "x")).fields, {});
 });
 
-test("waitText, readForm and shortName", () => {
+test("waitText and shortName", () => {
   assert.equal(waitText(5), "۵ ثانیه");
   assert.equal(waitText(61), "حدود ۲ دقیقه");
-
-  const form = new Map([["email", "a@b.c"], ["password", "  spaced  "], ["role", "admin"]]);
-  assert.deepEqual(readForm(form, LOGIN_FIELDS), { email: "a@b.c", password: "  spaced  " });
-  assert.deepEqual(readForm({ name: "x" }, ["name", "email"]), { name: "x", email: "" });
-
   assert.equal(shortName("سارا"), "سارا");
   assert.equal(shortName("  "), "حساب من");
   assert.equal(shortName("محمدعلی رضایی‌نژاد", 10), "محمدعلی ر…");

@@ -102,7 +102,11 @@ class OrderResource extends Resource
                     ->sortable(),
                 TextColumn::make('recipient_name')->label('گیرنده'),
                 TextColumn::make('recipient_phone')->label('تلفن')->extraAttributes(['dir' => 'ltr']),
-                TextColumn::make('user.email')->label('حساب مشتری')->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('user.phone')
+                    ->label('حساب مشتری')
+                    ->state(fn (Order $record) => self::customerAccount($record))
+                    ->extraAttributes(['dir' => 'ltr'])
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('status')->label('وضعیت')->badge(),
                 TextColumn::make('items_count')->label('اقلام')->numeric(),
                 TextColumn::make('grand_total')
@@ -154,6 +158,15 @@ class OrderResource extends Resource
             ->when(filled($data['until'] ?? null), fn (Builder $q) => $q->where('placed_at', '<=', $day($data['until'])->endOfDay()));
     }
 
+    /**
+     * The customer's login (stage 9-6): their mobile number; an email only for an account
+     * from before SMS sign-in. Null when the account was deleted.
+     */
+    public static function customerAccount(Order $order): ?string
+    {
+        return $order->user?->phone ?? $order->user?->email;
+    }
+
     public static function infolist(Schema $schema): Schema
     {
         return $schema
@@ -166,7 +179,12 @@ class OrderResource extends Resource
                         TextEntry::make('status')->label('وضعیت')->badge(),
                         TextEntry::make('placed_at')->label('تاریخ ثبت')->formatStateUsing(fn (?Carbon $state) => PersianDate::long($state)),
                         TextEntry::make('payment_method')->label('روش پرداخت'),
-                        TextEntry::make('user.email')->label('حساب مشتری')->placeholder('حساب حذف شده'),
+                        TextEntry::make('user.phone')
+                            ->label('حساب مشتری')
+                            ->state(fn (Order $record) => self::customerAccount($record))
+                            ->extraAttributes(['dir' => 'ltr'])
+                            ->copyable()
+                            ->placeholder('حساب حذف شده'),
                     ]),
                 Section::make('گیرنده و نشانی')
                     ->columnSpan(2)

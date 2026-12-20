@@ -8,7 +8,7 @@
 
   استفاده در هر صفحه:
     1) آیکن سبد خرید:  data-open="cart"
-    2) آیکن حساب کاربری: data-open="login" (مهمان: پنجره‌ی ورود/ثبت‌نام؛ واردشده: منوی حساب)
+    2) آیکن حساب کاربری: data-open="login" (مهمان: پنجره‌ی ورود با موبایل و کد؛ واردشده: منوی حساب)
     3) اضافه کردن محصول از هر جای کد:
        window.Cart.add({ id, variantId, title, spec, price, image, maxOrderable }, qty)
        (منطق سبد در cart-store.js است؛ قیمت، موجودی و جمع‌ها فقط از POST /cart/quote می‌آیند)
@@ -19,7 +19,20 @@ import { TAX_NOTE, cartView } from "./checkout-state.js";
 import { createShopApi } from "./shop-api.js";
 import { session } from "./session.js";
 import { page } from "./links.js";
-import { LOGIN_FIELDS, REGISTER_FIELDS, formErrors, readForm, shortName } from "./auth-state.js";
+import {
+  CODE_LENGTH,
+  accountLine,
+  clockText,
+  formErrors,
+  formatMobile,
+  normalizeCode,
+  normalizeMobile,
+  resendLabel,
+  secondsUntil,
+  sendErrors,
+  shortName,
+  verifyErrors,
+} from "./auth-state.js";
 
 /* ---------- وضعیت سبد (از localStorage خوانده می‌شود تا بعد از رفرش بماند) ---------- */
 let items = [];
@@ -64,72 +77,48 @@ root.innerHTML = `
     </div>
   </aside>
 
-  <!-- پنجره‌ی ورود / ثبت‌نام -->
+  <!-- پنجره‌ی ورود با موبایل و کد پیامکی (مرحله‌ی ۹-۶): یک مسیر برای ورود و ثبت‌نام -->
   <div id="login-modal" class="fixed inset-0 z-50 flex items-center justify-center px-3 py-4 opacity-0 invisible transition-opacity duration-300" aria-hidden="true">
-    <div id="login-card" role="dialog" aria-modal="true" aria-labelledby="auth-title" class="relative w-full max-w-sm max-h-full overflow-y-auto bg-bk-surface border border-bk-line px-5 sm:px-6 pt-10 pb-7 flex flex-col shadow-2xl scale-95 transition-transform duration-300">
+    <div id="login-card" role="dialog" aria-modal="true" aria-labelledby="auth-title" aria-describedby="auth-lead" class="relative w-full max-w-sm max-h-full overflow-y-auto bg-bk-surface border border-bk-line px-5 sm:px-6 pt-10 pb-7 flex flex-col shadow-2xl scale-95 transition-transform duration-300">
       <button type="button" data-close class="absolute top-3 left-3 text-bk-muted hover:text-bk-fg text-base leading-none cursor-pointer" aria-label="بستن">✕</button>
-      <h2 id="auth-title" class="font-bold text-base text-center mb-5">خوش آمدید</h2>
+      <h2 id="auth-title" class="font-bold text-base text-center mb-2">ورود یا ثبت‌نام</h2>
+      <p id="auth-lead" class="text-xs text-bk-muted leading-6 text-center mb-5">شماره‌ی موبایل خود را وارد کنید تا کد ورود برایتان پیامک شود.</p>
 
-      <div class="grid grid-cols-2 border border-bk-line mb-5" role="tablist" aria-label="ورود یا ثبت‌نام">
-        <button type="button" role="tab" data-auth-tab="login" aria-selected="true" aria-controls="login-form" class="h-10 text-sm font-bold cursor-pointer aria-selected:bg-bk-red aria-selected:text-white">ورود</button>
-        <button type="button" role="tab" data-auth-tab="register" aria-selected="false" aria-controls="register-form" class="h-10 text-sm font-bold cursor-pointer aria-selected:bg-bk-red aria-selected:text-white">ثبت‌نام</button>
-      </div>
-
-      <form id="login-form" data-auth-form="login" role="tabpanel" novalidate class="flex flex-col">
-        <label class="block mb-3">
-          <span class="block text-xs text-bk-muted mb-1">ایمیل</span>
-          <input name="email" type="email" class="bk-input text-right" aria-describedby="login-email-error" autocomplete="email" inputmode="email" dir="ltr" />
-          <span id="login-email-error" data-error-for="email" class="hidden block text-[11px] text-bk-red mt-1"></span>
+      <!-- مرحله‌ی ۱: شماره‌ی موبایل -->
+      <form id="otp-phone-form" data-otp-step="phone" novalidate class="flex flex-col">
+        <label class="block mb-4">
+          <span class="block text-xs text-bk-muted mb-1.5">شماره‌ی موبایل</span>
+          <input name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="20" dir="ltr" placeholder="۰۹۱۲۳۴۵۶۷۸۹" class="bk-input text-right" aria-describedby="otp-phone-error" />
+          <span id="otp-phone-error" data-error-for="phone" class="hidden block text-[11px] text-bk-red mt-1"></span>
         </label>
-        <label class="block mb-3">
-          <span class="block text-xs text-bk-muted mb-1">کلمه عبور</span>
-          <span class="relative block">
-            <input name="password" type="password" class="bk-input pl-10 text-right" autocomplete="current-password" aria-describedby="login-password-error" />
-            <button type="button" data-toggle-pass class="absolute left-3 top-1/2 -translate-y-1/2 text-bk-muted hover:text-bk-fg cursor-pointer" aria-label="نمایش کلمه عبور" aria-pressed="false">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-            </button>
-          </span>
-          <span id="login-password-error" data-error-for="password" class="hidden block text-[11px] text-bk-red mt-1"></span>
-        </label>
-        <!-- بازیابی کلمه عبور در مرحله‌ی ۹ اضافه می‌شود؛ تا آن موقع لینک غیرفعال است -->
-        <span class="text-xs text-bk-muted underline self-start mb-5 opacity-50 cursor-not-allowed" aria-disabled="true" title="به‌زودی">کلمه عبور خود را فراموش کرده‌اید؟</span>
         <p data-error-general role="alert" class="hidden text-xs text-bk-red border border-bk-red/60 bg-bk-red/10 px-3 py-2 mb-4"></p>
-        <button type="submit" data-label="ورود" data-busy="در حال ورود…" class="btn-primary h-11 text-sm disabled:opacity-60 disabled:cursor-wait">ورود</button>
+        <button type="submit" data-label="دریافت کد" data-busy="در حال ارسال کد…" class="btn-primary h-11 text-sm disabled:opacity-60 disabled:cursor-wait">دریافت کد</button>
+        <p class="text-[11px] text-bk-muted leading-5 text-center mt-4">اگر حساب ندارید، با همین شماره ساخته می‌شود.</p>
       </form>
 
-      <form id="register-form" data-auth-form="register" role="tabpanel" novalidate class="hidden flex-col">
+      <!-- مرحله‌ی ۲: کد پیامکی، و فقط برای اولین ورود نام -->
+      <form id="otp-code-form" data-otp-step="code" novalidate class="hidden flex-col">
+        <p class="text-xs leading-6 mb-4 text-center">
+          کد ۶ رقمی به <bdi data-otp-phone dir="ltr" class="font-bold"></bdi> پیامک شد.
+          <button type="button" data-otp-change class="text-bk-muted underline hover:text-bk-fg cursor-pointer">تغییر شماره</button>
+        </p>
         <label class="block mb-3">
-          <span class="block text-xs text-bk-muted mb-1">نام و نام خانوادگی</span>
-          <input name="name" type="text" class="bk-input text-right" aria-describedby="register-name-error" autocomplete="name" />
-          <span id="register-name-error" data-error-for="name" class="hidden block text-[11px] text-bk-red mt-1"></span>
+          <span class="block text-xs text-bk-muted mb-1.5">کد ورود</span>
+          <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="12" dir="ltr" placeholder="------" class="bk-input text-center tracking-[0.5em] text-lg font-bold" aria-describedby="otp-code-error" />
+          <span id="otp-code-error" data-error-for="code" class="hidden block text-[11px] text-bk-red mt-1"></span>
         </label>
-        <label class="block mb-3">
-          <span class="block text-xs text-bk-muted mb-1">ایمیل</span>
-          <input name="email" type="email" class="bk-input text-right" aria-describedby="register-email-error" autocomplete="email" inputmode="email" dir="ltr" />
-          <span id="register-email-error" data-error-for="email" class="hidden block text-[11px] text-bk-red mt-1"></span>
-        </label>
-        <label class="block mb-3">
-          <span class="block text-xs text-bk-muted mb-1">کلمه عبور (حداقل ۸ نویسه)</span>
-          <span class="relative block">
-            <input name="password" type="password" class="bk-input pl-10 text-right" autocomplete="new-password" aria-describedby="register-password-error" />
-            <button type="button" data-toggle-pass class="absolute left-3 top-1/2 -translate-y-1/2 text-bk-muted hover:text-bk-fg cursor-pointer" aria-label="نمایش کلمه عبور" aria-pressed="false">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-            </button>
-          </span>
-          <span id="register-password-error" data-error-for="password" class="hidden block text-[11px] text-bk-red mt-1"></span>
-        </label>
-        <label class="block mb-3">
-          <span class="block text-xs text-bk-muted mb-1">تکرار کلمه عبور</span>
-          <span class="relative block">
-            <input name="password_confirmation" type="password" class="bk-input pl-10 text-right" autocomplete="new-password" aria-describedby="register-password_confirmation-error" />
-            <button type="button" data-toggle-pass class="absolute left-3 top-1/2 -translate-y-1/2 text-bk-muted hover:text-bk-fg cursor-pointer" aria-label="نمایش کلمه عبور" aria-pressed="false">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-            </button>
-          </span>
-          <span id="register-password_confirmation-error" data-error-for="password_confirmation" class="hidden block text-[11px] text-bk-red mt-1"></span>
+        <label data-otp-name class="hidden mb-3">
+          <span class="block text-xs text-bk-muted mb-1.5">نام و نام خانوادگی</span>
+          <input name="name" type="text" autocomplete="name" maxlength="100" class="bk-input text-right" aria-describedby="otp-name-hint otp-name-error" disabled />
+          <span id="otp-name-hint" class="block text-[11px] text-bk-muted mt-1">این شماره هنوز حساب ندارد؛ با نام شما ساخته می‌شود.</span>
+          <span id="otp-name-error" data-error-for="name" class="hidden block text-[11px] text-bk-red mt-1"></span>
         </label>
         <p data-error-general role="alert" class="hidden text-xs text-bk-red border border-bk-red/60 bg-bk-red/10 px-3 py-2 mb-4"></p>
-        <button type="submit" data-label="ساخت حساب" data-busy="در حال ساخت حساب…" class="btn-primary h-11 text-sm mt-2 disabled:opacity-60 disabled:cursor-wait">ساخت حساب</button>
+        <button type="submit" data-label="ورود" data-busy="در حال بررسی کد…" class="btn-primary h-11 text-sm disabled:opacity-60 disabled:cursor-wait">ورود</button>
+        <div class="flex items-center justify-between gap-x-2 mt-3 text-xs">
+          <button type="button" data-otp-resend class="text-bk-fg underline cursor-pointer disabled:no-underline disabled:text-bk-muted disabled:cursor-default" disabled>ارسال دوباره‌ی کد</button>
+          <span data-otp-expiry class="text-bk-muted text-[11px]" aria-live="polite"></span>
+        </div>
       </form>
     </div>
   </div>
@@ -154,6 +143,7 @@ function closeAll() {
   modal.classList.add("opacity-0", "invisible");
   modal.setAttribute("aria-hidden", "true");
   loginCard.classList.add("scale-95");
+  stopListening();
   overlay.classList.add("opacity-0", "invisible");
   document.body.classList.remove("panel-open");
 }
@@ -170,6 +160,7 @@ function open(name) {
     modal.classList.remove("opacity-0", "invisible");
     modal.setAttribute("aria-hidden", "false");
     loginCard.classList.remove("scale-95");
+    if (flow.step === "code") listenForSms();
     focusFirst(activeForm());
   }
 }
@@ -194,44 +185,113 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-/* ---------- حساب کاربری: ورود، ثبت‌نام، خروج ---------- */
+/* ---------- حساب کاربری: ورود با موبایل و کد، خروج ---------- */
 // وضعیت ورود فقط از GET /me می‌آید و فقط در حافظه‌ی همین صفحه است (نه localStorage)
 const auth = session;
 let currentUser = null;
 
-const forms = {
-  login: document.getElementById("login-form"),
-  register: document.getElementById("register-form"),
-};
-const FIELDS = { login: LOGIN_FIELDS, register: REGISTER_FIELDS };
-let activeTab = "login";
+const phoneForm = document.getElementById("otp-phone-form");
+const codeForm = document.getElementById("otp-code-form");
+const titleEl = document.getElementById("auth-title");
+const leadEl = document.getElementById("auth-lead");
+const nameBox = codeForm.querySelector("[data-otp-name]");
+const resendBtn = codeForm.querySelector("[data-otp-resend]");
+const expiryEl = codeForm.querySelector("[data-otp-expiry]");
 
-const activeForm = () => forms[activeTab];
+/*
+  وضعیت این پنجره. با بستن پنجره پاک نمی‌شود: روی موبایل کاربر برای دیدن پیامک از صفحه
+  بیرون می‌رود و باید به همان مرحله‌ی کد برگردد.
+*/
+const flow = { step: "phone", phone: "", needName: false, resendAt: 0, expiresAt: 0 };
+let ticker = null;
+let webOtp = null; // AbortController خواندن خودکار پیامک (WebOTP) در مرحله‌ی کد
+
+const activeForm = () => (flow.step === "code" ? codeForm : phoneForm);
 function focusFirst(form) {
-  setTimeout(() => form.querySelector("input")?.focus(), 50);
+  setTimeout(() => form.querySelector("input:not([disabled])")?.focus(), 50);
 }
 
-function showTab(name) {
-  activeTab = name;
-  root.querySelectorAll("[data-auth-tab]").forEach((tab) => tab.setAttribute("aria-selected", String(tab.dataset.authTab === name)));
-  for (const [key, form] of Object.entries(forms)) {
-    form.classList.toggle("hidden", key !== name);
-    form.classList.toggle("flex", key === name);
+function setNameNeeded(needed) {
+  flow.needName = needed;
+  nameBox.classList.toggle("hidden", !needed);
+  nameBox.classList.toggle("block", needed);
+  codeForm.elements.name.disabled = !needed;
+  const button = codeForm.querySelector('button[type="submit"]');
+  button.dataset.label = needed ? "ساخت حساب و ورود" : "ورود";
+  button.textContent = button.dataset.label;
+  titleEl.textContent = needed ? "ساخت حساب" : flow.step === "code" ? "کد ورود" : "ورود یا ثبت‌نام";
+}
+
+function showStep(step) {
+  flow.step = step;
+  phoneForm.classList.toggle("hidden", step !== "phone");
+  phoneForm.classList.toggle("flex", step === "phone");
+  codeForm.classList.toggle("hidden", step !== "code");
+  codeForm.classList.toggle("flex", step === "code");
+  leadEl.classList.toggle("hidden", step !== "phone");
+  codeForm.querySelector("[data-otp-phone]").textContent = formatMobile(flow.phone);
+  setNameNeeded(step === "code" && flow.needName);
+  if (step === "code") {
+    tick();
+    clearInterval(ticker);
+    ticker = setInterval(tick, 1000);
+    listenForSms();
+  } else {
+    clearInterval(ticker);
+    stopListening();
   }
-  document.getElementById("auth-title").textContent = name === "login" ? "خوش آمدید" : "ساخت حساب کاربری";
-  focusFirst(forms[name]);
+  focusFirst(activeForm());
 }
-root.querySelectorAll("[data-auth-tab]").forEach((tab) => tab.addEventListener("click", () => showTab(tab.dataset.authTab)));
 
-root.querySelectorAll("[data-toggle-pass]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const input = btn.parentElement.querySelector("input");
-    const show = input.type === "password";
-    input.type = show ? "text" : "password";
-    btn.setAttribute("aria-pressed", String(show));
-    btn.setAttribute("aria-label", show ? "پنهان کردن کلمه عبور" : "نمایش کلمه عبور");
-  });
-});
+// شمارنده‌ی «ارسال دوباره» و زمان اعتبار کد
+function tick() {
+  const resendIn = secondsUntil(flow.resendAt);
+  resendBtn.disabled = resendIn > 0 || resendBtn.getAttribute("aria-busy") === "true";
+  resendBtn.textContent = resendLabel(resendIn);
+  const expiresIn = secondsUntil(flow.expiresAt);
+  expiryEl.textContent = flow.expiresAt ? (expiresIn > 0 ? `اعتبار کد: ${clockText(expiresIn)}` : "کد منقضی شد") : "";
+  if (!resendIn && flow.expiresAt && !expiresIn) clearInterval(ticker);
+}
+
+function startTimers({ resendIn, expiresIn }) {
+  const now = Date.now();
+  flow.resendAt = now + resendIn * 1000;
+  flow.expiresAt = expiresIn ? now + expiresIn * 1000 : 0;
+}
+
+/*
+  WebOTP: مرورگرهای اندرویدی کد را از پیامک (خط آخر «@baiku.ir #123456») می‌خوانند و با
+  اجازه‌ی کاربر پر می‌کنند. در بقیه‌ی مرورگرها autocomplete="one-time-code" همین کار را می‌کند.
+*/
+function listenForSms() {
+  stopListening();
+  if (!("OTPCredential" in window) || !navigator.credentials?.get) return;
+  webOtp = new AbortController();
+  navigator.credentials
+    .get({ otp: { transport: ["sms"] }, signal: webOtp.signal })
+    .then((credential) => {
+      if (!credential?.code || flow.step !== "code") return;
+      codeForm.elements.code.value = credential.code;
+      if (!flow.needName) codeForm.requestSubmit();
+    })
+    .catch(() => {}); // لغو شد یا کاربر اجازه نداد: کد دستی وارد می‌شود
+}
+function stopListening() {
+  webOtp?.abort();
+  webOtp = null;
+}
+
+function resetFlow() {
+  flow.phone = "";
+  flow.resendAt = 0;
+  flow.expiresAt = 0;
+  phoneForm.reset();
+  codeForm.reset();
+  clearErrors(phoneForm);
+  clearErrors(codeForm);
+  flow.needName = false;
+  showStep("phone");
+}
 
 function clearErrors(form) {
   form.querySelectorAll("[data-error-for], [data-error-general]").forEach((el) => {
@@ -244,7 +304,7 @@ function clearErrors(form) {
 function showErrors(form, { fields, general }) {
   for (const [name, message] of Object.entries(fields)) {
     const box = form.querySelector(`[data-error-for="${name}"]`);
-    if (!box) continue;
+    if (!box || !message) continue;
     box.textContent = message;
     box.classList.remove("hidden");
     form.querySelector(`input[name="${name}"]`)?.setAttribute("aria-invalid", "true");
@@ -265,27 +325,114 @@ function setBusy(form, busy) {
   form.setAttribute("aria-busy", String(busy));
 }
 
-for (const [name, form] of Object.entries(forms)) {
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    if (form.getAttribute("aria-busy") === "true") return;
-    clearErrors(form);
-    setBusy(form, true);
-    try {
-      const data = readForm(new FormData(form), FIELDS[name]);
-      const user = name === "login" ? await auth.login(data) : await auth.register(data);
-      setUser(user);
-      form.reset();
-      closeAll();
-    } catch (error) {
-      // رمز عبور در فرم ورود بعد از خطا پاک می‌شود؛ ایمیل می‌ماند
-      if (name === "login") form.elements.password.value = "";
-      showErrors(form, formErrors(error, FIELDS[name]));
-    } finally {
-      setBusy(form, false);
+// درخواست کد برای flow.phone؛ از مرحله‌ی ۱ و از دکمه‌ی «ارسال دوباره»
+async function requestCode(form) {
+  try {
+    const sent = await auth.sendCode(flow.phone);
+    startTimers({ resendIn: sent?.resend_in ?? 60, expiresIn: sent?.expires_in ?? 0 });
+    return true;
+  } catch (error) {
+    const result = sendErrors(error);
+    if (result.cooldown) {
+      // همین الان کدی برای این شماره فرستاده شده است: همان را وارد کند
+      startTimers({ resendIn: result.cooldown, expiresIn: 0 });
+      return true;
     }
-  });
+    showErrors(form, result);
+    return false;
+  }
 }
+
+phoneForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (phoneForm.getAttribute("aria-busy") === "true") return;
+  clearErrors(phoneForm);
+  const phone = normalizeMobile(phoneForm.elements.phone.value);
+  if (!phone) {
+    showErrors(phoneForm, { fields: { phone: "شماره‌ی موبایل درست نیست؛ مثلاً ۰۹۱۲۳۴۵۶۷۸۹." }, general: null });
+    return;
+  }
+  setBusy(phoneForm, true);
+  if (phone !== flow.phone) {
+    codeForm.reset();
+    flow.needName = false;
+  }
+  flow.phone = phone;
+  try {
+    if (await requestCode(phoneForm)) {
+      clearErrors(codeForm);
+      showStep("code");
+    }
+  } finally {
+    setBusy(phoneForm, false);
+  }
+});
+
+codeForm.querySelector("[data-otp-change]").addEventListener("click", () => {
+  clearErrors(phoneForm);
+  phoneForm.elements.phone.value = flow.phone;
+  showStep("phone");
+});
+
+resendBtn.addEventListener("click", async () => {
+  if (resendBtn.disabled) return;
+  resendBtn.setAttribute("aria-busy", "true");
+  resendBtn.disabled = true;
+  clearErrors(codeForm);
+  try {
+    if (await requestCode(codeForm)) {
+      codeForm.elements.code.value = "";
+      showStep("code"); // شمارنده از نو و فوکوس روی کد
+    }
+  } finally {
+    resendBtn.removeAttribute("aria-busy");
+    tick();
+  }
+});
+
+// کد کامل شد (تایپ، چسباندن یا پر شدن خودکار): خودش ارسال می‌شود، مگر نام هم لازم باشد
+codeForm.elements.code.addEventListener("input", () => {
+  codeForm.querySelector('[data-error-for="code"]').classList.add("hidden");
+  if (!flow.needName && normalizeCode(codeForm.elements.code.value).length === CODE_LENGTH) codeForm.requestSubmit();
+});
+
+codeForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (codeForm.getAttribute("aria-busy") === "true") return;
+  clearErrors(codeForm);
+  const code = normalizeCode(codeForm.elements.code.value);
+  if (code.length !== CODE_LENGTH) {
+    showErrors(codeForm, { fields: { code: "کد باید ۶ رقم باشد." }, general: null });
+    return;
+  }
+  const name = flow.needName ? codeForm.elements.name.value.trim() : "";
+  if (flow.needName && [...name].length < 2) {
+    showErrors(codeForm, { fields: { name: "نام و نام خانوادگی را وارد کنید." }, general: null });
+    return;
+  }
+  setBusy(codeForm, true);
+  try {
+    const user = await auth.verifyCode({ phone: flow.phone, code, name });
+    setUser(user);
+    resetFlow();
+    closeAll();
+  } catch (error) {
+    const result = verifyErrors(error);
+    if (result.needName) {
+      setNameNeeded(true); // کد درست بود و معتبر مانده است؛ فقط نام لازم است
+      setTimeout(() => codeForm.elements.name.focus(), 50);
+      return;
+    }
+    if (result.needNewCode) {
+      codeForm.elements.code.value = "";
+      flow.expiresAt = Date.now(); // «کد منقضی شد»
+      tick();
+    }
+    showErrors(codeForm, result);
+  } finally {
+    setBusy(codeForm, false);
+  }
+});
 
 /* هدر: نام کاربر و منوی حساب («سفارش‌های من» و خروج) */
 const accountToggle = document.getElementById("account-toggle");
@@ -323,7 +470,7 @@ function setUser(user) {
   }
   if (accountMenu) {
     accountMenu.querySelector("[data-account-fullname]").textContent = currentUser?.name ?? "";
-    accountMenu.querySelector("[data-account-email]").textContent = currentUser?.email ?? "";
+    accountMenu.querySelector("[data-account-phone]").textContent = accountLine(currentUser);
     if (!currentUser) accountMenu.classList.add("hidden");
   }
   document.dispatchEvent(new CustomEvent("baiku:auth", { detail: { user: currentUser ? { ...currentUser } : null } }));

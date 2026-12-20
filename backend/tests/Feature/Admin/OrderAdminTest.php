@@ -268,6 +268,26 @@ class OrderAdminTest extends TestCase
         $this->get('/admin/orders/BK-0000000000/print')->assertNotFound();
     }
 
+    public function test_the_detail_shows_the_customer_s_mobile_not_an_email(): void
+    {
+        $this->actingAs(User::factory()->staff()->create());
+        $customer = User::factory()->withPhone('09351112233')->create();
+        $order = $this->order(['user_id' => $customer->id, 'recipient_phone' => '09129998877']);
+
+        $this->get("/admin/orders/{$order->order_number}")
+            ->assertOk()
+            ->assertSee('09351112233') // the account's own number, next to the recipient's
+            ->assertSee('09129998877');
+
+        // An older account with only an email still shows something.
+        $old = User::factory()->create(['email' => 'old-customer@example.test']);
+        $this->assertSame('old-customer@example.test', OrderResource::customerAccount($this->order(['user_id' => $old->id])));
+        $this->assertSame('09351112233', OrderResource::customerAccount($order));
+
+        $order->user->delete();
+        $this->get("/admin/orders/{$order->order_number}")->assertOk()->assertSee('حساب حذف شده');
+    }
+
     public function test_policy_rules(): void
     {
         $order = $this->order();

@@ -1,10 +1,10 @@
 
 name: Deploy BAIKU to GitHub Pages
 
+# Manual only (stage 8, D16): the shop now runs on Laravel (docs/deploy.md), and the
+# Pages copy has no backend behind it. Run it by hand from the Actions tab only for
+# a deliberate static demo.
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:

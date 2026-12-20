@@ -85,8 +85,8 @@ rm -rf backend/public/uploads && ln -sfn /var/www/baiku/shared/uploads backend/p
    ```
    رمز را مستقیم در کنسول MySQL وارد کنید، نه در فایل یا history شل.
 2. `.env`: از `backend/.env.production.example` کپی کنید و `APP_URL`،
-   `SANCTUM_STATEFUL_DOMAINS` (فقط host، بدون https)، `DB_PASSWORD` و در صورت نیاز
-   `TRUSTED_PROXIES` را پر کنید. سپس `php artisan key:generate`.
+   `SANCTUM_STATEFUL_DOMAINS` (فقط host، بدون https)، `DB_PASSWORD`، `SMS_DRIVER` (سرویس
+   پیامک واقعی) و در صورت نیاز `TRUSTED_PROXIES` را پر کنید. سپس `php artisan key:generate`.
    `APP_KEY` را جایی امن نگه دارید: بدون آن sessionها و داده‌ی رمزشده باز نمی‌شوند.
 3. یک انتشار کامل طبق بخش ۵ (در اولین بار مرحله‌ی پشتیبان دیتابیس خالی است).
 4. ساخت حساب مدیر (فقط تعاملی؛ رمز را خودِ دستور می‌پرسد و در history نمی‌ماند):
@@ -148,9 +148,11 @@ rm -rf backend/public/uploads && ln -sfn /var/www/baiku/shared/uploads backend/p
     ```bash
     php artisan baiku:check-production
     ```
-    باید هر ۱۳ مورد سبز و کد خروج ۰ باشد (APP_ENV و APP_DEBUG، APP_KEY، آدرس https با
+    باید هر ۱۴ مورد سبز و کد خروج ۰ باشد (APP_ENV و APP_DEBUG، APP_KEY، آدرس https با
     دامنه‌ی واقعی، تنظیمات کوکی session، SANCTUM_STATEFUL_DOMAINS، سطح لاگ، اتصال دیتابیس،
-    پوشه‌های نوشتنی و build فروشگاه). در غیر این صورت فعال نکنید.
+    پوشه‌های نوشتنی، build فروشگاه و سرویس پیامک). در غیر این صورت فعال نکنید.
+    مورد سرویس پیامک تا وقتی `SMS_DRIVER` خالی، `log` یا `fake` است شکست می‌خورد: این دو
+    درایور پیامکی نمی‌فرستند و مشتری‌ها بدون کد نمی‌توانند وارد شوند (سرویس واقعی: D2).
     مورد build فروشگاه می‌سنجد که همه‌ی صفحه‌های `config/site.php` در `public/site` باشند و
     خالی نباشند، `public/site/assets` فایل JS داشته باشد، و `index.html` با base درست
     (`/site/`) ساخته شده باشد؛ یعنی خروجی `npm run build` (برای GitHub Pages، base `/baiku/`)

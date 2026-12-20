@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Production;
 
+use App\Services\Sms\FakeSmsSender;
 use App\Support\Media\MediaDisks;
 use Closure;
 use Dotenv\Dotenv;
@@ -41,6 +42,9 @@ class CheckProductionCommandTest extends TestCase
             'logging.channels.daily.level' => 'warning',
             'filesystems.disks.'.MediaDisks::PUBLIC.'.root' => $this->dir.'/uploads',
             'filesystems.disks.'.MediaDisks::ORIGINALS.'.root' => $this->dir.'/originals',
+            // Stands in for the real SMS provider, which is not chosen yet (D2).
+            'sms.drivers.provider-stub' => FakeSmsSender::class,
+            'sms.driver' => 'provider-stub',
         ]);
     }
 
@@ -84,6 +88,10 @@ class CheckProductionCommandTest extends TestCase
             'a page is empty' => [fn (self $t) => File::put($t->siteDir.'/product.html', ''), 'product.html'],
             'no scripts in assets' => [fn (self $t) => File::cleanDirectory($t->siteDir.'/assets'), 'فایل JS ندارد'],
             'pages build copied instead' => [fn (self $t) => File::put($t->siteDir.'/index.html', '<script type="module" src="/baiku/assets/main.js"></script>'), 'npm run build:site'],
+            'sms log driver' => [fn () => config(['sms.driver' => 'log']), 'سرویس پیامک (SMS_DRIVER)'],
+            'sms fake driver' => [fn () => config(['sms.driver' => 'fake']), 'فقط برای توسعه و تست'],
+            'sms driver empty' => [fn () => config(['sms.driver' => '']), 'سرویس پیامک واقعی را تنظیم کنید'],
+            'sms driver unknown' => [fn () => config(['sms.driver' => 'carrier-pigeon']), 'carrier-pigeon'],
             'missing upload folder' => [fn (self $t) => config(['filesystems.disks.'.MediaDisks::PUBLIC.'.root' => $t->dir.'/missing']), MediaDisks::PUBLIC],
         ];
     }
@@ -131,6 +139,7 @@ class CheckProductionCommandTest extends TestCase
         $this->assertSame(parse_url($template['APP_URL'], PHP_URL_HOST), $template['SANCTUM_STATEFUL_DOMAINS']);
         $this->assertSame('', $template['APP_KEY'], 'no key committed');
         $this->assertSame('', $template['DB_PASSWORD'], 'no password committed');
+        $this->assertSame('', $template['SMS_DRIVER'], 'no development SMS driver in the production template');
     }
 
     public function test_the_template_placeholder_host_fails_until_it_is_replaced(): void

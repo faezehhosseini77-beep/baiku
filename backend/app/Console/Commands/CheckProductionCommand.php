@@ -18,7 +18,7 @@ class CheckProductionCommand extends Command
 {
     protected $signature = 'baiku:check-production';
 
-    protected $description = 'Check that the production settings are safe (debug off, HTTPS, secure cookies, real host, writable folders, storefront build)';
+    protected $description = 'Check that the production settings are safe (debug off, HTTPS, secure cookies, real host, writable folders, storefront build, SMS driver)';
 
     /** Hosts that only exist on a developer machine, or the template's placeholder. */
     private const LOCAL_HOSTS = ['localhost', '127.0.0.1', '::1', '[::1]', '0.0.0.0'];
@@ -74,6 +74,7 @@ class CheckProductionCommand extends Command
             'اتصال دیتابیس' => $this->databaseProblem(),
             'پوشه‌های نوشتنی' => $this->writableProblem(),
             'build فروشگاه (npm run build:site)' => $this->siteBuildProblem(),
+            'سرویس پیامک (SMS_DRIVER)' => $this->smsProblem(),
         ];
     }
 
@@ -184,6 +185,29 @@ class CheckProductionCommand extends Command
         // The GitHub Pages build (npm run build, base /baiku/) looks complete but loads nothing here.
         if (! str_contains((string) file_get_contents("{$dir}/index.html"), '/site/assets/')) {
             return 'index.html با base درست (/site/) ساخته نشده؛ npm run build:site را اجرا کنید، نه npm run build.';
+        }
+
+        return null;
+    }
+
+    /**
+     * Customers log in with an SMS code (stage 9): a driver that never delivers (log, fake)
+     * or an unknown one means nobody can log in on the live site.
+     */
+    private function smsProblem(): ?string
+    {
+        $driver = (string) config('sms.driver');
+
+        if ($driver === '') {
+            return 'خالی است؛ سرویس پیامک واقعی را تنظیم کنید.';
+        }
+
+        if (in_array($driver, (array) config('sms.development_drivers'), true)) {
+            return "«{$driver}» پیامکی نمی‌فرستد و فقط برای توسعه و تست است؛ مشتری‌ها نمی‌توانند وارد شوند.";
+        }
+
+        if (! is_string(config("sms.drivers.{$driver}"))) {
+            return "درایور «{$driver}» در config/sms.php تعریف نشده است.";
         }
 
         return null;

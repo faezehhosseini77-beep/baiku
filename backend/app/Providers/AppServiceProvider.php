@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\Sms\SmsSender;
 use App\Support\Media\MediaDisks;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -10,6 +11,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -18,7 +20,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Stage 9-3: one SMS sender per application, chosen by SMS_DRIVER (config/sms.php).
+        // A singleton, so the fake driver in tests shows what the code under test sent.
+        $this->app->singleton(SmsSender::class, function ($app): SmsSender {
+            $driver = (string) config('sms.driver');
+            $class = config("sms.drivers.{$driver}");
+
+            if (! is_string($class) || ! is_subclass_of($class, SmsSender::class)) {
+                throw new InvalidArgumentException("Unknown SMS driver [{$driver}]: see config/sms.php.");
+            }
+
+            return $app->make($class, ['channel' => (string) config('sms.log_channel')]);
+        });
     }
 
     /**

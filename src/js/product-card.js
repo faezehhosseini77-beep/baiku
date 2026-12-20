@@ -4,6 +4,7 @@
 */
 import { formatPrice, escapeHtml } from "./utils.js";
 import { cartLine } from "./cart-store.js";
+import { productUrl } from "./links.js";
 
 /* ---------- نمایش خوانای مقادیر فنی ---------- */
 export const POSITION = { front: "جلو", rear: "عقب" };
@@ -24,7 +25,7 @@ function getSubSpec(p) {
 
 /* ---------- ساخت HTML کارت ---------- */
 export function productCard(p) {
-  const href = `./product.html?id=${encodeURIComponent(p.id)}`;
+  const href = productUrl(p.id);
   return `
     <article class="bk-card group flex flex-col min-w-0">
       <div class="relative bg-bk-bg overflow-hidden">

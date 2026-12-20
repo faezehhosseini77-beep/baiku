@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Site;
 
+use App\Http\Controllers\Site\PageController;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
@@ -20,6 +21,13 @@ class SitePagesTest extends TestCase
         parent::setUp();
 
         $this->useSiteFixture();
+    }
+
+    public function test_product_html_is_not_a_plain_page_any_more(): void
+    {
+        // It has its own routes since stage 8-4 (ProductPageTest): a 301, never the bare page.
+        $this->assertNotContains('product.html', PageController::pageNames());
+        $this->get('/product.html')->assertNotFound();
     }
 
     public function test_the_whitelist_is_the_nine_storefront_pages(): void
@@ -42,7 +50,6 @@ class SitePagesTest extends TestCase
             'oils' => ['/oils.html', 'oils.html'],
             'parts' => ['/parts.html', 'parts.html'],
             'accessories' => ['/accessories.html', 'accessories.html'],
-            'product' => ['/product.html?id=tire-demo-1', 'product.html'],
             'guide' => ['/guide.html', 'guide.html'],
             'checkout' => ['/checkout.html', 'checkout.html'],
             'account' => ['/account.html?order=BK-0000000000', 'account.html'],

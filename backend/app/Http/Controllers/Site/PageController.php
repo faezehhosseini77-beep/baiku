@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Site;
 
 use App\Http\Controllers\Controller;
+use App\Models\Product;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Serves the storefront pages from the Vite build (stage 8-3, B-8-2, phase 1).
@@ -17,11 +19,46 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  */
 class PageController extends Controller
 {
-    public function __invoke(Request $request, ?string $page = null): BinaryFileResponse
+    /** Slugs as ProductWriter accepts them (alpha_dash, at most 255 characters). */
+    public const SLUG_PATTERN = '[A-Za-z0-9_-]{1,255}';
+
+    public function __invoke(Request $request, ?string $page = null): Response
     {
         $file = config('site.pages')[$page ?? '/'] ?? null;
         abort_if($file === null, 404);
 
+        return $this->serve($file);
+    }
+
+    /**
+     * /product/{slug} (stage 8-4, D6): the product page for a product customers can see,
+     * otherwise a real 404. The 404 still carries the product page, so the customer gets
+     * the storefront's own "product not found" message instead of a bare error page.
+     */
+    public function product(string $slug): Response
+    {
+        $visible = Product::query()->visible()->where('slug', $slug)->exists();
+
+        return $this->serve('product.html', $visible ? 200 : 404);
+    }
+
+    /**
+     * Old links, product.html?id={slug} (or ?slug=): a permanent redirect to /product/{slug},
+     * keeping the other query parameters (variant). No usable slug is a 404.
+     */
+    public function legacyProduct(Request $request): RedirectResponse
+    {
+        $slug = $request->query('id', $request->query('slug'));
+        abort_unless(is_string($slug) && preg_match('/^'.self::SLUG_PATTERN.'$/', $slug), 404);
+
+        $rest = collect($request->query())->except(['id', 'slug'])->filter(fn ($value) => is_scalar($value))->all();
+        $query = $rest === [] ? '' : '?'.http_build_query($rest);
+
+        return redirect()->to('/product/'.rawurlencode($slug).$query, 301);
+    }
+
+    private function serve(string $file, int $status = 200): Response
+    {
         $path = rtrim((string) config('site.path'), '/').'/'.$file;
 
         if (! is_file($path)) {
@@ -30,17 +67,24 @@ class PageController extends Controller
             abort(503, 'سایت در حال به‌روزرسانی است. چند دقیقهٔ دیگر دوباره سر بزنید.');
         }
 
-        return response()->file($path, [
-            'Content-Type' => 'text/html; charset=UTF-8',
-            'Cache-Control' => 'no-cache',
-        ]);
+        $headers = ['Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => 'no-cache'];
+
+        // BinaryFileResponse sends no body for a non-2xx status, so an error page goes out
+        // as a plain response; a normal page keeps ETag / Last-Modified for revalidation.
+        return $status === 200
+            ? response()->file($path, $headers)
+            : response((string) file_get_contents($path), $status, $headers);
     }
 
     /**
-     * @return list<string> the page names the "{page}" route accepts
+     * @return list<string> the page names the "{page}" route accepts ("/" and product.html
+     *                      have routes of their own)
      */
     public static function pageNames(): array
     {
-        return array_values(array_filter(array_keys(config('site.pages')), fn (string $name) => $name !== '/'));
+        return array_values(array_filter(
+            array_keys(config('site.pages')),
+            fn (string $name) => ! in_array($name, ['/', 'product.html'], true),
+        ));
     }
 }

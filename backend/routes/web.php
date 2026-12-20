@@ -7,6 +7,14 @@ use Illuminate\Support\Facades\Route;
 // stays with its own routes (/admin, /livewire-*, /filament, /api, /sanctum, /up) or the
 // web server (/uploads, /site/assets), and anything else is a real 404.
 Route::get('/', PageController::class)->name('site.home');
+
+// Product pages (stage 8-4, D6): a real 404 for a missing or hidden product; old
+// product.html?id={slug} links get a 301 to the new address.
+Route::get('/product/{slug}', [PageController::class, 'product'])
+    ->where('slug', PageController::SLUG_PATTERN)
+    ->name('site.product');
+Route::get('/product.html', [PageController::class, 'legacyProduct'])->name('site.product.legacy');
+
 Route::get('/{page}', PageController::class)
     ->whereIn('page', PageController::pageNames())
     ->name('site.page');

@@ -2,10 +2,20 @@
   product-state.js — منطق صفحه‌ی محصول بدون DOM (با node --test آزموده می‌شود)
 */
 
-// slug از آدرس: ?id=... (لینک‌های قدیمی و کارت‌ها) یا ?slug=...؛ null یعنی آدرس نامعتبر و بی‌نیاز به درخواست
-export function slugFromUrl(search) {
+// slug از آدرس: /product/{slug} (سایت روی لاراول)، یا ?id=... و ?slug=... (توسعه، Pages و لینک‌های قدیمی)؛
+// null یعنی آدرس نامعتبر و بی‌نیاز به درخواست
+export function slugFromUrl(search, pathname = "") {
   const params = new URLSearchParams(search);
-  const slug = (params.get("slug") ?? params.get("id") ?? "").trim().toLowerCase();
+  const fromPath = /\/product\/([^/]+)\/?$/.exec(pathname ?? "")?.[1];
+  let raw = params.get("slug") ?? params.get("id") ?? "";
+  if (fromPath) {
+    try {
+      raw = decodeURIComponent(fromPath);
+    } catch {
+      return null;
+    }
+  }
+  const slug = raw.trim().toLowerCase();
   return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && slug.length <= 191 ? slug : null;
 }
 

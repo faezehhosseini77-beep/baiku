@@ -8,7 +8,7 @@
     "css:watch": "tailwindcss -i ./src/css/main.css -o ./src/css/output.css --watch",
     "dev": "npm run css && vite",
     "build": "npm run css && vite build",
-    "build:site": "npm run css && vite build --base=/site/ --outDir backend/public/site --emptyOutDir",
+    "build:site": "npm run css && VITE_LARAVEL_SITE=1 vite build --base=/site/ --outDir backend/public/site --emptyOutDir",
     "preview": "vite preview",
     "test": "node --test --test-timeout=10000 \"tests/frontend/**/*.test.js\"",
     "deploy": "npm run build && gh-pages -d dist"

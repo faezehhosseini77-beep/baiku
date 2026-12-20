@@ -279,6 +279,29 @@ class ProductAdminTest extends TestCase
         $this->assertStringContainsString('نام تازه', $product->search_text);
     }
 
+    public function test_the_product_form_never_overwrites_a_saved_variants_stock(): void
+    {
+        $product = $this->savedTire();
+        $variant = ProductVariant::query()->where('sku', 'S-90')->firstOrFail();
+        $this->assertSame(3, $variant->stock_quantity);
+
+        $page = Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
+            ->assertFormFieldIsDisabled('variants.0.stock_quantity');
+
+        // an order takes a unit while the form is open
+        ProductVariant::query()->whereKey($variant->id)->decrement('stock_quantity');
+
+        // even a tampered request that sends a stock value is ignored for a saved variant
+        $variants = $page->get('data.variants');
+        $variants[0]['stock_quantity'] = '50';
+        $variants[0]['price'] = '1600000';
+        $page->set('data.variants', $variants)->call('save')->assertHasNoFormErrors();
+
+        $variant->refresh();
+        $this->assertSame(2, $variant->stock_quantity, 'the sale stands; stock changes only on the stock page');
+        $this->assertSame(1_600_000, $variant->price);
+    }
+
     public function test_a_saved_variant_keeps_its_sku_and_is_never_deleted(): void
     {
         $product = $this->savedTire();

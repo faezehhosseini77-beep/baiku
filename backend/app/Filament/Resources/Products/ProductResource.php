@@ -239,6 +239,10 @@ class ProductResource extends Resource
                             ->maxValue(9_999_999_999),
                         TextInput::make('stock_quantity')
                             ->label('موجودی')
+                            // Saved variants: only the stock page changes the count (StockAdjuster),
+                            // so a sale made while this form is open is never overwritten.
+                            ->disabled(fn (Get $get) => filled($get('id')))
+                            ->helperText(fn (Get $get) => filled($get('id')) ? 'موجودی تنوع ذخیره‌شده را از صفحهٔ «موجودی» تغییر دهید.' : 'موجودی اولیه.')
                             ->integer()
                             ->minValue(0)
                             ->maxValue(1_000_000)

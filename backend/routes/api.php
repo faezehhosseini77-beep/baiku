@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CartController;
 use App\Http\Controllers\Api\V1\CategoryController;
+use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Middleware\RequireSpaSession;
 use Illuminate\Support\Facades\Route;
@@ -20,6 +22,16 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/categories/{slug}/filters', [CategoryController::class, 'filters'])->name('categories.filters');
         Route::get('/products', [ProductController::class, 'index'])->name('products.index');
         Route::get('/products/{slug}', [ProductController::class, 'show'])->name('products.show');
+    });
+
+    // Cart prices and availability from the server (stage 7-2). Public, read-only.
+    Route::post('/cart/quote', [CartController::class, 'quote'])->middleware('throttle:cart-quote')->name('cart.quote');
+
+    // Checkout and the user's own orders (stage 7-3).
+    Route::middleware('auth:sanctum')->prefix('orders')->name('orders.')->group(function () {
+        Route::post('/', [OrderController::class, 'store'])->middleware('throttle:orders')->name('store');
+        Route::get('/', [OrderController::class, 'index'])->middleware('throttle:catalog')->name('index');
+        Route::get('/{orderNumber}', [OrderController::class, 'show'])->middleware('throttle:catalog')->name('show');
     });
 
     // Sign-in (Sanctum SPA): only for the site's own origin, which has a session and CSRF protection.

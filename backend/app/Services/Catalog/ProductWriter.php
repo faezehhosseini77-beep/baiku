@@ -31,6 +31,11 @@ use Illuminate\Validation\Validator as ValidatorInstance;
  * Each variant entry is a full payload. Variants are matched by SKU;
  * variants missing from an update are left untouched (archive them
  * explicitly with is_active = false).
+ *
+ * stock_quantity is only the starting stock of a new variant. A saved variant's stock is
+ * never written here: orders take and return stock at any moment (OrderPlacer,
+ * OrderStatusChanger), so it changes only through StockAdjuster, which checks the count it
+ * overwrites (stage 7-7).
  */
 class ProductWriter
 {
@@ -304,7 +309,8 @@ class ProductWriter
     {
         foreach ($variants as $data) {
             $variant = $product->variants()->firstOrNew(['sku' => $data['sku']]);
-            $variant->fill(Arr::only($data, self::VARIANT_FIELDS))->save();
+            $fields = $variant->exists ? array_diff(self::VARIANT_FIELDS, ['stock_quantity']) : self::VARIANT_FIELDS;
+            $variant->fill(Arr::only($data, $fields))->save();
 
             if ($kind === CategoryKind::Tire) {
                 $variant->tireSpec()->updateOrCreate([], Arr::only($data['tire'], self::TIRE_FIELDS));

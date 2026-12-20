@@ -5,6 +5,7 @@
   - هر خطا یک ApiError با kind مشخص است تا UI بتواند پیام درست نشان دهد:
       network | timeout | aborted | not_found | validation | rate_limited | server | http
       و برای مسیرهای حساب کاربری: unauthenticated (۴۰۱) | forbidden (۴۰۳) | csrf (۴۱۹)
+      و برای ثبت سفارش: conflict (۴۰۹؛ بدنه‌ی کامل پاسخ در data است)
   - rate_limited (پاسخ ۴۲۹) مقدار retryAfter را به ثانیه دارد (از هدر Retry-After).
   - خروجی توابع fetch* از قبل با mappers.js به شکل داده‌ی فعلی فرانت درآمده است.
 */
@@ -20,13 +21,14 @@ export const DEFAULT_TIMEOUT_MS = 10_000;
 const DEFAULT_RETRY_AFTER = 60;
 
 export class ApiError extends Error {
-  constructor(kind, message, { status = null, retryAfter = null, errors = null } = {}) {
+  constructor(kind, message, { status = null, retryAfter = null, errors = null, data = null } = {}) {
     super(message);
     this.name = "ApiError";
     this.kind = kind;
     this.status = status;
     this.retryAfter = retryAfter;
     this.errors = errors;
+    this.data = data;
   }
 }
 
@@ -53,6 +55,7 @@ export function errorFromResponse(status, body, headers) {
   if (status === 401) return new ApiError("unauthenticated", message, { status });
   if (status === 403) return new ApiError("forbidden", message, { status });
   if (status === 404) return new ApiError("not_found", message, { status });
+  if (status === 409) return new ApiError("conflict", message, { status, data: body ?? null });
   if (status === 419) return new ApiError("csrf", message, { status });
   if (status === 422) return new ApiError("validation", message, { status, errors: body?.errors ?? {} });
   if (status === 429) {

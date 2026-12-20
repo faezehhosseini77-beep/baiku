@@ -65,7 +65,7 @@ const header = `
       <button type="button" id="search-toggle" class="${iconBtn}" aria-label="جستجو" aria-expanded="false" aria-controls="search-bar">
         <svg ${svgAttrs}><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
       </button>
-      <!-- حساب کاربری: مهمان → پنجره‌ی ورود؛ واردشده → نام و منوی خروج (panels.js) -->
+      <!-- حساب کاربری: مهمان → پنجره‌ی ورود؛ واردشده → نام، «سفارش‌های من» و خروج (panels.js) -->
       <div class="relative" id="account">
         <button type="button" data-open="login" id="account-toggle" class="${iconBtn}" aria-label="ورود یا ثبت‌نام" aria-haspopup="dialog">
           <svg ${svgAttrs}><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
@@ -76,6 +76,7 @@ const header = `
             <p data-account-fullname class="font-bold text-sm truncate"></p>
             <p data-account-email dir="ltr" class="text-[11px] text-bk-muted truncate text-right"></p>
           </div>
+          <a href="./account.html" id="account-orders" role="menuitem" class="flex items-center w-full px-4 h-11 text-sm text-right hover:bg-bk-red hover:text-white transition border-b border-bk-line">سفارش‌های من</a>
           <button type="button" id="account-logout" role="menuitem" class="w-full px-4 h-11 text-sm text-right hover:bg-bk-red hover:text-white transition cursor-pointer disabled:opacity-50 disabled:cursor-wait">خروج از حساب</button>
           <p id="account-error" role="alert" class="hidden px-4 pb-3 text-[11px] text-bk-red"></p>
         </div>

@@ -11,17 +11,22 @@
     2) آیکن حساب کاربری: data-open="login" (مهمان: پنجره‌ی ورود/ثبت‌نام؛ واردشده: منوی حساب)
     3) اضافه کردن محصول از هر جای کد:
        window.Cart.add({ id, variantId, title, spec, price, image, maxOrderable }, qty)
-       (منطق سبد و سازگاری با سبدهای قدیمی در cart-store.js است)
+       (منطق سبد در cart-store.js است؛ قیمت، موجودی و جمع‌ها فقط از POST /cart/quote می‌آیند)
 */
 import { formatPrice, escapeHtml } from "./utils.js";
-import { STORAGE_KEY, addItem, capOf, cartCount, cartTotal, changeQty, parseCart, removeItem } from "./cart-store.js";
-import { createAuthClient } from "./auth.js";
+import { STORAGE_KEY, addItem, applyQuote, capOf, cartCount, changeQty, droppedNotice, loadCart, quoteItems, removeItem } from "./cart-store.js";
+import { TAX_NOTE, cartView } from "./checkout-state.js";
+import { createShopApi } from "./shop-api.js";
+import { session } from "./session.js";
 import { LOGIN_FIELDS, REGISTER_FIELDS, formErrors, readForm, shortName } from "./auth-state.js";
 
 /* ---------- وضعیت سبد (از localStorage خوانده می‌شود تا بعد از رفرش بماند) ---------- */
 let items = [];
+let notice = ""; // پیام یک‌باره‌ی حذف ردیف‌های قدیمی (تصمیم ۸)
 try {
-  items = parseCart(localStorage.getItem(STORAGE_KEY));
+  const loaded = loadCart(localStorage.getItem(STORAGE_KEY));
+  items = loaded.items;
+  notice = droppedNotice(loaded.dropped);
 } catch (e) {
   items = [];
 }
@@ -46,14 +51,14 @@ root.innerHTML = `
       <button type="button" data-close class="w-8 h-8 text-bk-muted hover:text-bk-fg text-lg leading-none cursor-pointer" aria-label="بستن">✕</button>
     </div>
 
+    <p id="cart-notice" role="status" class="hidden mx-4 mt-3 shrink-0 text-xs leading-6 border border-bk-line bg-bk-surface p-3"></p>
+
     <div id="cart-items" class="flex-1 overflow-y-auto px-4"></div>
 
     <div class="shrink-0 px-4 pt-4 pb-6 border-t border-bk-line bg-bk-surface">
-      <div class="flex items-center justify-between mb-4">
-        <span class="font-bold text-sm">جمع کل:</span>
-        <span class="font-bold text-sm text-bk-fg"><span id="cart-total">۰</span> تومان</span>
-      </div>
-      <button type="button" id="cart-checkout" class="btn-primary w-full h-11 text-sm">ادامه‌ی خرید</button>
+      <dl id="cart-totals" class="text-sm space-y-1.5 mb-1"></dl>
+      <p id="cart-quote-state" class="text-[11px] text-bk-muted min-h-4 mb-3" aria-live="polite"></p>
+      <button type="button" id="cart-checkout" class="btn-primary w-full h-11 text-sm disabled:opacity-50 disabled:cursor-not-allowed">ادامه‌ی خرید</button>
       <button type="button" data-close class="btn-outline w-full h-10 text-xs mt-2">بازگشت به فروشگاه</button>
     </div>
   </aside>
@@ -135,10 +140,14 @@ const drawer = document.getElementById("cart-drawer");
 const modal = document.getElementById("login-modal");
 const loginCard = document.getElementById("login-card");
 const itemsBox = document.getElementById("cart-items");
-const totalEl = document.getElementById("cart-total");
+const totalsEl = document.getElementById("cart-totals");
+const quoteStateEl = document.getElementById("cart-quote-state");
+const noticeEl = document.getElementById("cart-notice");
+const checkoutBtn = document.getElementById("cart-checkout");
 
 /* ---------- باز و بسته کردن پنل‌ها ---------- */
 function closeAll() {
+  if (!drawer.classList.contains("-translate-x-full")) notice = ""; // پیام یک‌باره دیده شد
   drawer.classList.add("-translate-x-full");
   drawer.setAttribute("aria-hidden", "true");
   modal.classList.add("opacity-0", "invisible");
@@ -155,6 +164,7 @@ function open(name) {
   if (name === "cart") {
     drawer.classList.remove("-translate-x-full");
     drawer.setAttribute("aria-hidden", "false");
+    requestQuote(); // قیمت و موجودی فعلی از سرور
   } else if (name === "login") {
     modal.classList.remove("opacity-0", "invisible");
     modal.setAttribute("aria-hidden", "false");
@@ -185,7 +195,7 @@ document.addEventListener("keydown", (e) => {
 
 /* ---------- حساب کاربری: ورود، ثبت‌نام، خروج ---------- */
 // وضعیت ورود فقط از GET /me می‌آید و فقط در حافظه‌ی همین صفحه است (نه localStorage)
-const auth = createAuthClient();
+const auth = session;
 let currentUser = null;
 
 const forms = {
@@ -276,7 +286,7 @@ for (const [name, form] of Object.entries(forms)) {
   });
 }
 
-/* هدر: نام کاربر و منوی خروج */
+/* هدر: نام کاربر و منوی حساب («سفارش‌های من» و خروج) */
 const accountToggle = document.getElementById("account-toggle");
 const accountMenu = document.getElementById("account-menu");
 const accountError = document.getElementById("account-error");
@@ -287,7 +297,7 @@ function toggleAccountMenu(force) {
   const show = force ?? accountMenu.classList.contains("hidden");
   accountMenu.classList.toggle("hidden", !show || !currentUser);
   accountToggle?.setAttribute("aria-expanded", String(show && Boolean(currentUser)));
-  if (show && currentUser) logoutBtn.focus();
+  if (show && currentUser) (document.getElementById("account-orders") ?? logoutBtn).focus();
 }
 
 document.addEventListener("click", (e) => {
@@ -336,35 +346,102 @@ logoutBtn?.addEventListener("click", async () => {
 // وضعیت ورود هنگام باز شدن صفحه؛ اگر سرور در دسترس نبود کاربر مهمان دیده می‌شود
 auth.me().then(setUser, () => setUser(null));
 
-window.Auth = { user: () => (currentUser ? { ...currentUser } : null) };
+window.Auth = {
+  user: () => (currentUser ? { ...currentUser } : null),
+  // پنجره‌ی ورود (مثلاً وقتی مهمان «ثبت سفارش» را می‌زند)
+  openLogin: () => open("login"),
+};
+
+/* ---------- قیمت سرور: POST /cart/quote ---------- */
+// quote فقط وقتی کشو باز است (یا صفحه‌ی checkout می‌خواهد) گرفته می‌شود، نه در هر صفحه
+const shop = createShopApi(session);
+let quote = null; // آخرین پاسخ quote
+let quoteFor = ""; // سبدی که quote برایش گرفته شد (اگر سبد عوض شد، quote کهنه است)
+let quoteState = "idle"; // idle | loading | ok | error
+let quoteSeq = 0;
+let quoteTimer = null;
+
+const cartKey = (list) => JSON.stringify(quoteItems(list));
+const freshQuote = () => (quote && quoteFor === cartKey(items) ? quote : null);
+
+function requestQuote({ delay = 0 } = {}) {
+  clearTimeout(quoteTimer);
+  if (!items.length) {
+    quote = null;
+    quoteState = "idle";
+    return render();
+  }
+  quoteState = "loading";
+  renderQuoteState();
+  quoteTimer = setTimeout(async () => {
+    const seq = ++quoteSeq;
+    const asked = items;
+    try {
+      const result = await shop.quote(asked);
+      if (seq !== quoteSeq) return; // پاسخ کهنه
+      syncQuote(result, asked);
+    } catch (error) {
+      if (seq !== quoteSeq) return;
+      quoteState = "error";
+      render();
+    }
+  }, delay);
+}
+
+// پاسخ quote را روی سبد اعمال می‌کند (نام، قیمت نمایشی، سقف و تعداد کم‌شده)
+function syncQuote(result, asked = items) {
+  if (asked !== items && cartKey(asked) !== cartKey(items)) return; // سبد در این فاصله عوض شد
+  items = applyQuote(items, result);
+  quote = result;
+  quoteFor = cartKey(items);
+  quoteState = "ok";
+  render();
+}
+
+function renderQuoteState() {
+  quoteStateEl.textContent =
+    quoteState === "loading"
+      ? "در حال به‌روزرسانی قیمت و موجودی…"
+      : quoteState === "error"
+        ? "قیمت‌ها از سرور تأیید نشد؛ مبلغ نهایی در صفحه‌ی تسویه‌حساب نشان داده می‌شود."
+        : quoteState === "ok"
+          ? TAX_NOTE
+          : "";
+}
 
 /* ---------- نمایش سبد ---------- */
-// هر بار سبد عوض شود این تابع کل لیست، جمع قیمت و شمارنده را دوباره می‌سازد
+// هر بار سبد عوض شود این تابع کل لیست، جمع‌ها و شمارنده را دوباره می‌سازد
 function render() {
+  const view = cartView(items, freshQuote());
+
+  noticeEl.textContent = notice;
+  noticeEl.classList.toggle("hidden", !notice);
+
   if (!items.length) {
     itemsBox.innerHTML = '<p class="text-sm text-bk-muted text-center pt-16">سبد خرید شما خالی است</p>';
   } else {
-    itemsBox.innerHTML = items
+    itemsBox.innerHTML = view.rows
       .map(
-        (it, i) => `
-      <div class="flex gap-x-3 py-4 border-b border-bk-line">
-        <img src="${escapeHtml(it.image)}" class="w-16 h-16 object-cover shrink-0 bg-bk-surface border border-bk-line" alt="" />
+        (row, i) => `
+      <div class="flex gap-x-3 py-4 border-b border-bk-line ${row.buyable ? "" : "opacity-70"}">
+        <img src="${escapeHtml(row.image)}" class="w-16 h-16 object-contain shrink-0 bg-bk-surface border border-bk-line" alt="" />
         <div class="flex-1 min-w-0 flex flex-col justify-between gap-y-2">
           <div class="flex items-start justify-between gap-x-2">
             <div class="min-w-0">
-              <h3 class="font-bold text-[13px] mb-1">${escapeHtml(it.title)}</h3>
-              <p class="text-[11px] text-bk-muted"><span class="ltr-text">${escapeHtml(it.spec || "")}</span></p>
+              <h3 class="font-bold text-[13px] mb-1">${escapeHtml(row.title)}</h3>
+              <p class="text-[11px] text-bk-muted"><span class="ltr-text">${escapeHtml(row.spec || "")}</span></p>
+              ${row.note ? `<p class="text-[11px] font-bold mt-1 ${row.buyable ? "text-bk-fg" : "text-bk-red"}" data-cart-note>${escapeHtml(row.note)}</p>` : ""}
             </div>
-            <button type="button" data-remove="${i}" class="text-bk-muted hover:text-bk-fg cursor-pointer shrink-0" aria-label="حذف">
+            <button type="button" data-remove="${i}" class="text-bk-muted hover:text-bk-fg cursor-pointer shrink-0" aria-label="حذف ${escapeHtml(row.title)}">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
             </button>
           </div>
           <div class="flex items-end justify-between gap-x-2">
-            <span class="font-bold text-[13px] text-bk-fg">${formatPrice(it.price)} تومان</span>
-            <div class="w-20 h-7 border border-bk-line flex items-center justify-between px-2 text-[13px]">
-              <button type="button" data-plus="${i}" class="cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed" aria-label="افزایش" ${it.qty >= capOf(it) ? 'disabled title="بیشتر از این تعداد قابل سفارش نیست"' : ""}>+</button>
-              <span>${formatPrice(it.qty)}</span>
-              <button type="button" data-minus="${i}" class="cursor-pointer" aria-label="کاهش">−</button>
+            <span class="font-bold text-[13px] text-bk-fg">${row.unitPrice === null ? "—" : `${formatPrice(row.unitPrice)} تومان`}</span>
+            <div class="w-20 h-7 border border-bk-line flex items-center justify-between px-2 text-[13px] ${row.buyable ? "" : "invisible"}">
+              <button type="button" data-plus="${i}" class="cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed" aria-label="افزایش" ${items[i].qty >= capOf(items[i]) ? 'disabled title="بیشتر از این تعداد قابل سفارش نیست"' : ""}>+</button>
+              <span>${formatPrice(items[i].qty)}</span>
+              <button type="button" data-minus="${i}" class="cursor-pointer disabled:opacity-30" aria-label="کاهش" ${items[i].qty <= 1 ? "disabled" : ""}>−</button>
             </div>
           </div>
         </div>
@@ -373,7 +450,15 @@ function render() {
       .join("");
   }
 
-  totalEl.textContent = formatPrice(cartTotal(items));
+  const money = (n) => `${formatPrice(n)} تومان`;
+  totalsEl.innerHTML = items.length
+    ? `
+      <div class="flex justify-between text-bk-muted"><dt>جمع کالاها</dt><dd>${money(view.subtotal)}</dd></div>
+      ${view.confirmed ? `<div class="flex justify-between text-bk-muted"><dt>هزینه‌ی ارسال</dt><dd>${money(view.shippingTotal)}</dd></div>` : ""}
+      <div class="flex justify-between font-bold"><dt>جمع کل</dt><dd data-cart-total>${money(view.grandTotal)}</dd></div>`
+    : "";
+  renderQuoteState();
+  checkoutBtn.disabled = !items.length || (view.confirmed && !view.orderable);
 
   // شمارنده‌ی روی آیکن سبد (مجموع تعداد کالاها)
   const count = cartCount(items);
@@ -396,6 +481,7 @@ itemsBox.addEventListener("click", (e) => {
   else if (btn.dataset.remove !== undefined) items = removeItem(items, Number(btn.dataset.remove));
   else return;
   render();
+  requestQuote({ delay: 300 }); // چند کلیک پشت‌سرهم یک درخواست
 });
 
 /* ---------- API عمومی: window.Cart ---------- */
@@ -413,14 +499,21 @@ window.Cart = {
   },
   open: () => open("cart"),
   items: () => items.map((it) => ({ ...it })), // کپی از سبد (برای صفحه‌ی checkout)
+  // پاسخ quote که صفحه‌ی checkout گرفته (یا quote داخل پاسخ ۴۰۹) روی سبد اعمال می‌شود
+  sync(result) {
+    syncQuote(result);
+  },
+  notice: () => notice,
   clear() {
     items = [];
+    quote = null;
+    notice = "";
     render();
   },
 };
 
 /* ---------- ادامه‌ی خرید ---------- */
-document.getElementById("cart-checkout").addEventListener("click", () => {
+checkoutBtn.addEventListener("click", () => {
   if (!items.length) return;
   location.href = "./checkout.html";
 });

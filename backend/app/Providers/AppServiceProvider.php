@@ -7,6 +7,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 
@@ -32,6 +33,12 @@ class AppServiceProvider extends ServiceProvider
         $isTestDatabase = config("database.connections.{$connection}.database") === 'baiku_test';
 
         DB::prohibitDestructiveCommands(! ($this->app->runningUnitTests() && $isTestDatabase));
+
+        // Stage 8-1: in production every generated URL (redirects, Filament assets, signed
+        // Livewire upload URLs) uses https, even when TLS ends at a proxy in front of PHP.
+        if ($this->app->isProduction()) {
+            URL::forceScheme('https');
+        }
 
         // Stage 6 decision 3: uploaded originals only on the private disk, public files only re-encoded.
         MediaDisks::guard();

@@ -12,6 +12,7 @@ import {
   checkoutErrors,
   createKeyStore,
   fingerprint,
+  mobilePrefill,
   orderBody,
   orderLines,
   statusNote,
@@ -348,4 +349,15 @@ test("the key is the same on a retry after a network failure", async () => {
 
   assert.equal(sent[0], sent[1]);
   assert.equal(order.number, "BK-7K3M9QX2TA");
+});
+
+test("the recipient mobile is filled from the account only into an empty, untouched field", () => {
+  const user = { id: 1, name: "سارا", phone: "09121234567", email: null };
+  assert.equal(mobilePrefill("", user), "09121234567");
+  assert.equal(mobilePrefill("   ", user), "09121234567");
+  assert.equal(mobilePrefill("09350000000", user), null, "never overwrites what is there");
+  assert.equal(mobilePrefill("", user, true), null, "the customer cleared it on purpose");
+  assert.equal(mobilePrefill("", null), null, "guest");
+  assert.equal(mobilePrefill("", { name: "x", phone: null, email: "old@example.test" }), null, "old account without a mobile");
+  assert.equal(mobilePrefill("", { phone: "021" }), null);
 });

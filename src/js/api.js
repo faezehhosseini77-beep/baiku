@@ -7,6 +7,7 @@
       و برای مسیرهای حساب کاربری: unauthenticated (۴۰۱) | forbidden (۴۰۳) | csrf (۴۱۹)
       و برای ثبت سفارش: conflict (۴۰۹؛ بدنه‌ی کامل پاسخ در data است)
   - rate_limited (پاسخ ۴۲۹) مقدار retryAfter را به ثانیه دارد (از هدر Retry-After).
+  - reason: دلیل ماشینی خطا اگر سرور فرستاده باشد (ورود با کد، مرحله‌ی ۹: name_required، wrong_code، cooldown …).
   - خروجی توابع fetch* از قبل با mappers.js به شکل داده‌ی فعلی فرانت درآمده است.
 */
 import { buildProductQuery, toCard, toCategory, toFilterOptions, toProduct, categorySlug } from "./api/mappers.js";
@@ -21,7 +22,7 @@ export const DEFAULT_TIMEOUT_MS = 10_000;
 const DEFAULT_RETRY_AFTER = 60;
 
 export class ApiError extends Error {
-  constructor(kind, message, { status = null, retryAfter = null, errors = null, data = null } = {}) {
+  constructor(kind, message, { status = null, retryAfter = null, errors = null, data = null, reason = null } = {}) {
     super(message);
     this.name = "ApiError";
     this.kind = kind;
@@ -29,6 +30,7 @@ export class ApiError extends Error {
     this.retryAfter = retryAfter;
     this.errors = errors;
     this.data = data;
+    this.reason = reason;
   }
 }
 
@@ -51,17 +53,18 @@ export function apiUrl(path, query = "", base = API_BASE) {
 /* ---------- تبدیل پاسخ ناموفق به ApiError ---------- */
 export function errorFromResponse(status, body, headers) {
   const message = body?.message || `HTTP ${status}`;
+  const reason = typeof body?.reason === "string" ? body.reason : null;
 
   if (status === 401) return new ApiError("unauthenticated", message, { status });
-  if (status === 403) return new ApiError("forbidden", message, { status });
+  if (status === 403) return new ApiError("forbidden", message, { status, reason });
   if (status === 404) return new ApiError("not_found", message, { status });
   if (status === 409) return new ApiError("conflict", message, { status, data: body ?? null });
   if (status === 419) return new ApiError("csrf", message, { status });
-  if (status === 422) return new ApiError("validation", message, { status, errors: body?.errors ?? {} });
+  if (status === 422) return new ApiError("validation", message, { status, errors: body?.errors ?? {}, reason });
   if (status === 429) {
-    return new ApiError("rate_limited", message, { status, retryAfter: parseRetryAfter(headers?.get?.("Retry-After")) });
+    return new ApiError("rate_limited", message, { status, reason, retryAfter: parseRetryAfter(headers?.get?.("Retry-After")) });
   }
-  if (status >= 500) return new ApiError("server", message, { status });
+  if (status >= 500) return new ApiError("server", message, { status, reason });
   return new ApiError("http", message, { status });
 }
 

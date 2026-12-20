@@ -65,6 +65,15 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // Stage 9-3: the SMS log driver (development only) writes here.
+        'sms' => [
+            'driver' => 'single',
+            // SMS_LOG_PATH: only for scripts/check-auth-csrf.sh, which reads codes from a temp file.
+            'path' => env('SMS_LOG_PATH', storage_path('logs/sms.log')),
+            'level' => 'debug',
+            'replace_placeholders' => true,
+        ],
+
         'daily' => [
             'driver' => 'daily',
             'path' => storage_path('logs/laravel.log'),

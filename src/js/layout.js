@@ -76,7 +76,7 @@ const header = `
         <div id="account-menu" role="menu" aria-label="حساب کاربری" class="hidden absolute top-full left-0 mt-1 z-50 w-56 bg-bk-surface border border-bk-line shadow-2xl text-right">
           <div class="px-4 py-3 border-b border-bk-line">
             <p data-account-fullname class="font-bold text-sm truncate"></p>
-            <p data-account-email dir="ltr" class="text-[11px] text-bk-muted truncate text-right"></p>
+            <p data-account-phone dir="ltr" class="text-[11px] text-bk-muted truncate text-right"></p>
           </div>
           <a href="${page("account.html")}" id="account-orders" role="menuitem" class="flex items-center w-full px-4 h-11 text-sm text-right hover:bg-bk-red hover:text-white transition border-b border-bk-line">سفارش‌های من</a>
           <button type="button" id="account-logout" role="menuitem" class="w-full px-4 h-11 text-sm text-right hover:bg-bk-red hover:text-white transition cursor-pointer disabled:opacity-50 disabled:cursor-wait">خروج از حساب</button>

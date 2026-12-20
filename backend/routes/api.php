@@ -32,10 +32,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/{orderNumber}', [OrderController::class, 'show'])->middleware('throttle:catalog')->name('show');
     });
 
-    // Sign-in (Sanctum SPA): only for the site's own origin, which has a session and CSRF protection.
+    // Customer sign-in (stage 9-5): mobile number + SMS code. Only for the site's own origin,
+    // which has a session and CSRF protection (Sanctum SPA).
     Route::prefix('auth')->name('auth.')->middleware(RequireSpaSession::class)->group(function () {
-        Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register')->name('register');
-        Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login')->name('login');
+        Route::post('/otp/send', [AuthController::class, 'sendCode'])->middleware('throttle:otp-send')->name('otp.send');
+        Route::post('/otp/verify', [AuthController::class, 'verifyCode'])->middleware('throttle:otp-verify')->name('otp.verify');
         Route::post('/logout', [AuthController::class, 'logout'])->middleware(['auth:sanctum', 'throttle:catalog'])->name('logout');
     });
 

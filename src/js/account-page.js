@@ -12,6 +12,7 @@ import { page as pageUrl } from "./links.js";
 import { createShopApi } from "./shop-api.js";
 import { accountError, formatOrderDate, orderDetailView, orderFromSearch, statusTone } from "./account-state.js";
 import { escapeHtml, formatPrice } from "./utils.js";
+import { formatMobile } from "./auth-state.js";
 
 const shop = createShopApi(session);
 
@@ -51,7 +52,9 @@ function showFor(nextUser) {
 
   // بعد از خروج هیچ داده‌ای از کاربر قبلی در صفحه نمی‌ماند (حتی پنهان)
   document.getElementById("profile-name").textContent = user?.name ?? "";
+  document.getElementById("profile-phone").textContent = user?.phone ? formatMobile(user.phone) : "—";
   document.getElementById("profile-email").textContent = user?.email ?? "";
+  document.getElementById("profile-email-row").classList.toggle("hidden", !user?.email);
   ordersStatus.textContent = "";
   ordersEmpty.classList.add("hidden");
   moreBtn.hidden = true;

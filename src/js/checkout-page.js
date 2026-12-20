@@ -12,7 +12,7 @@ import "./common.js";
 import { session } from "./session.js";
 import { createShopApi } from "./shop-api.js";
 import { quoteItems } from "./cart-store.js";
-import { TAX_NOTE, cartView, checkoutErrors, createKeyStore, orderBody, validateAddress } from "./checkout-state.js";
+import { TAX_NOTE, cartView, checkoutErrors, createKeyStore, mobilePrefill, orderBody, validateAddress } from "./checkout-state.js";
 import { formatPrice, escapeHtml } from "./utils.js";
 
 const shop = createShopApi(session);
@@ -150,9 +150,20 @@ document.addEventListener("baiku:cart", () => {
 });
 document.getElementById("edit-cart").addEventListener("click", () => window.Cart.open());
 
+// موبایل گیرنده از حساب، تا وقتی کاربر خودش در آن خانه ننوشته است
+const mobileField = form.elements.mobile;
+let mobileEdited = false;
+mobileField.addEventListener("input", () => (mobileEdited = true));
+function prefillMobile() {
+  const phone = mobilePrefill(mobileField.value, authUser, mobileEdited);
+  if (phone) mobileField.value = phone;
+}
+prefillMobile();
+
 document.addEventListener("baiku:auth", (e) => {
   authKnown = true;
   authUser = e.detail?.user ?? null;
+  prefillMobile();
   if (authUser && !loginHint.classList.contains("hidden")) {
     loginHint.classList.add("hidden");
     showAlert("وارد شدید. حالا می‌توانید «ثبت سفارش» را بزنید.");

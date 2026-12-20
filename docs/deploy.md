@@ -26,8 +26,11 @@
 - سلامت: `GET /api/v1/health` ← `200 {"status":"ok","database":"ok"}` یا `503` وقتی
   دیتابیس در دسترس نیست. برای مانیتورینگ همین را بزنید (محدودیت ۳۰۰ درخواست در دقیقه
   برای هر IP). `/up` فقط زنده بودن PHP را نشان می‌دهد.
-- صف و cron لازم نیست: تبدیل تصاویر هنگام ذخیره انجام می‌شود (B-9) و کار زمان‌بندی‌شده‌ای
-  ثبت نشده است. اگر بعداً پیامک یا ایمیل در صف رفت، این بخش به‌روز شود.
+- صف لازم نیست: تبدیل تصاویر و ارسال پیامک هنگام همان درخواست انجام می‌شود (B-9، مرحله‌ی ۹).
+- **cron لازم است** (از مرحله‌ی ۹-۷): یک خط `schedule:run` هر دقیقه (بخش ۴، گام ۵). فعلاً
+  تنها کار زمان‌بندی‌شده پاک کردن کدهای پیامکی قدیمی است (`model:prune` برای `OtpCode`، هر روز
+  ساعت ۳:۳۰ به وقت تهران)، تا شماره‌ها و IPها بیش از `OTP_KEEP_DAYS` روز (پیش‌فرض ۷) نمانند.
+  فهرست کارها: `php artisan schedule:list`.
 
 ## ۲. حداقل‌های هاست
 
@@ -85,8 +88,8 @@ rm -rf backend/public/uploads && ln -sfn /var/www/baiku/shared/uploads backend/p
    ```
    رمز را مستقیم در کنسول MySQL وارد کنید، نه در فایل یا history شل.
 2. `.env`: از `backend/.env.production.example` کپی کنید و `APP_URL`،
-   `SANCTUM_STATEFUL_DOMAINS` (فقط host، بدون https)، `DB_PASSWORD` و در صورت نیاز
-   `TRUSTED_PROXIES` را پر کنید. سپس `php artisan key:generate`.
+   `SANCTUM_STATEFUL_DOMAINS` (فقط host، بدون https)، `DB_PASSWORD`، `SMS_DRIVER` (سرویس
+   پیامک واقعی) و در صورت نیاز `TRUSTED_PROXIES` را پر کنید. سپس `php artisan key:generate`.
    `APP_KEY` را جایی امن نگه دارید: بدون آن sessionها و داده‌ی رمزشده باز نمی‌شوند.
 3. یک انتشار کامل طبق بخش ۵ (در اولین بار مرحله‌ی پشتیبان دیتابیس خالی است).
 4. ساخت حساب مدیر (فقط تعاملی؛ رمز را خودِ دستور می‌پرسد و در history نمی‌ماند):
@@ -94,7 +97,19 @@ rm -rf backend/public/uploads && ln -sfn /var/www/baiku/shared/uploads backend/p
    php artisan baiku:create-admin
    php artisan baiku:create-admin --staff   # در صورت نیاز، کارمند انبار
    ```
-5. داده‌ی نمایشی (`CatalogSeeder`) را روی production اجرا **نکنید**؛ محصولات واقعی از پنل وارد می‌شوند.
+5. cron زمان‌بند لاراول، با **کاربر وب‌سرور** (همان که در `storage` می‌نویسد، مثلاً `www-data`)
+   تا فایل‌های لاگ و cache مالک درست داشته باشند:
+   ```bash
+   sudo crontab -u www-data -e
+   ```
+   و این یک خط (مسیر `current`، تا بعد از هر انتشار نسخه‌ی جدید اجرا شود):
+   ```cron
+   * * * * * cd /var/www/baiku/current/backend && php artisan schedule:run >> /dev/null 2>&1
+   ```
+   بررسی: `php artisan schedule:list` باید `model:prune --model='App\Models\OtpCode'` را با
+   `30 3 * * *` نشان دهد. فردای راه‌اندازی، کم شدن ردیف‌های قدیمی جدول `otp_codes` را ببینید.
+   در حالت `php artisan down` هم زمان‌بند کاری اجرا نمی‌کند، که برای این کار درست است.
+6. داده‌ی نمایشی (`CatalogSeeder`) را روی production اجرا **نکنید**؛ محصولات واقعی از پنل وارد می‌شوند.
 
 ## ۵. ترتیب انتشار
 
@@ -148,13 +163,15 @@ rm -rf backend/public/uploads && ln -sfn /var/www/baiku/shared/uploads backend/p
     ```bash
     php artisan baiku:check-production
     ```
-    باید هر ۱۲ مورد سبز و کد خروج ۰ باشد (APP_ENV و APP_DEBUG، APP_KEY، آدرس https با
-    دامنه‌ی واقعی، تنظیمات کوکی session، SANCTUM_STATEFUL_DOMAINS، سطح لاگ، اتصال دیتابیس
-    و پوشه‌های نوشتنی). در غیر این صورت فعال نکنید. build فروشگاه را این دستور نمی‌سنجد:
-    ```bash
-    ls public/site/index.html public/site/assets | head -3
-    ```
-    (بدون build، صفحه‌های فروشگاه `503` می‌دهند.)
+    باید هر ۱۴ مورد سبز و کد خروج ۰ باشد (APP_ENV و APP_DEBUG، APP_KEY، آدرس https با
+    دامنه‌ی واقعی، تنظیمات کوکی session، SANCTUM_STATEFUL_DOMAINS، سطح لاگ، اتصال دیتابیس،
+    پوشه‌های نوشتنی، build فروشگاه و سرویس پیامک). در غیر این صورت فعال نکنید.
+    مورد سرویس پیامک تا وقتی `SMS_DRIVER` خالی، `log` یا `fake` است شکست می‌خورد: این دو
+    درایور پیامکی نمی‌فرستند و مشتری‌ها بدون کد نمی‌توانند وارد شوند (سرویس واقعی: D2).
+    مورد build فروشگاه می‌سنجد که همه‌ی صفحه‌های `config/site.php` در `public/site` باشند و
+    خالی نباشند، `public/site/assets` فایل JS داشته باشد، و `index.html` با base درست
+    (`/site/`) ساخته شده باشد؛ یعنی خروجی `npm run build` (برای GitHub Pages، base `/baiku/`)
+    به‌جای آن کپی نشده باشد. بدون build درست، صفحه‌های فروشگاه `503` می‌دهند یا خالی می‌مانند.
 11. **فعال‌سازی** (اتمی):
     ```bash
     ln -sfn /var/www/baiku/releases/2026-12-20-1530 /var/www/baiku/current.tmp
@@ -319,6 +336,8 @@ cacheهای نسخه‌ی قبلی همراه خودش در `bootstrap/cache` ه
 
 - `storage/logs/laravel-*.log` (روزانه، سطح warning به بالا) را مرور کنید.
 - `GET /api/v1/health` را در مانیتورینگ هر دقیقه بزنید؛ `503` یعنی دیتابیس.
+- cron زمان‌بند (بخش ۴، گام ۵) پس از هر جابه‌جایی سرور یا تغییر کاربر دوباره بررسی شود؛
+  اگر اجرا نشود، کدهای پیامکی قدیمی پاک نمی‌شوند (محدودیت‌ها همچنان درست کار می‌کنند).
 - پشتیبان دیتابیس روزانه (cron سیستم، همان دستور بخش ۵) و پشتیبان هفتگی
   `shared/storage/app/media-originals` و `shared/uploads`.
 - `php artisan baiku:check-production` را پس از هر تغییر `.env` اجرا کنید.

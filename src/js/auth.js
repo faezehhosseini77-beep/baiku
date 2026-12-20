@@ -1,5 +1,8 @@
 /*
-  auth.js — ورود، ثبت‌نام، خروج و «من کیستم» با کوکی (Sanctum SPA)
+  auth.js — ورود با موبایل و کد پیامکی، خروج و «من کیستم» با کوکی (Sanctum SPA)
+
+  - ورود و ثبت‌نام یک مسیرند (مرحله‌ی ۹): sendCode(phone) → verifyCode({ phone, code, name? }).
+    شماره‌ی تازه بی‌نام پاسخ ۴۲۲ با reason = name_required می‌گیرد و کدش معتبر می‌ماند.
 
   - وضعیت ورود فقط از GET /me می‌آید؛ هیچ چیزی از کاربر در localStorage ذخیره نمی‌شود.
   - پیش از اولین POST صفحه، /sanctum/csrf-cookie گرفته می‌شود (کوکی نشست و XSRF-TOKEN).
@@ -91,7 +94,7 @@ export function createAuthClient({
   return {
     post,
     get,
-    // کاربر واردشده { id, name, email } یا null برای مهمان
+    // کاربر واردشده { id, name, phone, email } یا null برای مهمان
     async me() {
       try {
         const body = await apiRequest("/me", { credentials: "include", fetchImpl, base });
@@ -101,11 +104,16 @@ export function createAuthClient({
         throw error;
       }
     },
-    async login({ email, password }) {
-      return (await post("/auth/login", { email, password })).data;
+    // { expires_in, resend_in } به ثانیه
+    async sendCode(phone) {
+      return (await post("/auth/otp/send", { phone })).data;
     },
-    async register({ name, email, password, password_confirmation }) {
-      return (await post("/auth/register", { name, email, password, password_confirmation })).data;
+    // کاربر واردشده؛ name فقط وقتی پر است فرستاده می‌شود (اولین ورود)
+    async verifyCode({ phone, code, name }) {
+      const body = { phone, code };
+      const trimmed = String(name ?? "").trim();
+      if (trimmed) body.name = trimmed;
+      return (await post("/auth/otp/verify", body)).data;
     },
     async logout() {
       try {

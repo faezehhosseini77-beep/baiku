@@ -45,6 +45,20 @@ class UserFactory extends Factory
         ]);
     }
 
+    /**
+     * A customer as stage 9 creates them: signed up with a mobile number and an SMS code,
+     * no email and no password.
+     */
+    public function withPhone(?string $phone = null): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'phone' => $phone ?? '0912'.fake()->unique()->numerify('#######'),
+            'email' => null,
+            'email_verified_at' => null,
+            'password' => null,
+        ]);
+    }
+
     public function staff(): static
     {
         return $this->state(fn (array $attributes) => ['role' => UserRole::Staff]);

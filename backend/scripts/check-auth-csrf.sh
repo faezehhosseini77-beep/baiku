@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Manual CSRF / session check for Sanctum SPA sign-in (stage 5), with curl and a cookie jar.
+# Manual CSRF / session check for Sanctum SPA sign-in (stage 5; SMS code sign-in since 9-5),
+# with curl and a cookie jar.
 # Not part of CI: PHPUnit skips CSRF, so this checks the real middleware over HTTP.
 #
 #   cd backend && scripts/check-auth-csrf.sh [port]
 #
 # - starts its own PHP server with APP_ENV=testing (.env.testing → baiku_test) and stops it at the end
 # - refuses to run if that environment is not the baiku_test database
-# - creates one throwaway user (csrf-check-<time>@example.test) and deletes it at the end
+# - SMS codes go to a temp log file (SMS_DRIVER=log, SMS_LOG_PATH), never to storage/logs
+# - creates one throwaway customer (a 0912 number from the clock) and deletes it, and its codes, at the end
 set -uo pipefail
 
 cd "$(dirname "$0")/.."
@@ -15,15 +17,15 @@ BASE="http://127.0.0.1:${PORT}"
 SPA="http://localhost:5173"
 WORK="$(mktemp -d)"
 JAR="$WORK/jar.txt"
-EMAIL="csrf-check-$(date +%s)@example.test"
-PASS="Check-pass-$(date +%s)"
+PHONE="0912$(date +%s | tail -c 8)"
+SMS_LOG="$WORK/sms.log"
 SERVER_PID=""
 FAILED=0
 
 cleanup() {
   if [ -n "$SERVER_PID" ]; then kill "$SERVER_PID" 2>/dev/null; wait "$SERVER_PID" 2>/dev/null; fi
   APP_ENV=testing php artisan tinker --env=testing --execute "
-    if (DB::connection()->getDatabaseName() === 'baiku_test') { App\Models\User::where('email', '$EMAIL')->delete(); }
+    if (DB::connection()->getDatabaseName() === 'baiku_test') { App\Models\User::where('phone', '$PHONE')->delete(); App\Models\OtpCode::where('phone', '$PHONE')->delete(); }
   " </dev/null >/dev/null 2>&1
   rm -rf "$WORK"
 }
@@ -38,7 +40,9 @@ fi
 
 # 2) a server for this check only; the Vite origin is stateful, as in .env.example
 # (Laravel's router script expects to run from public/, like `php artisan serve` does)
+# (codes: log driver into a temp file; one second between codes so the check does not wait a minute)
 (cd public && APP_ENV=testing SANCTUM_STATEFUL_DOMAINS="localhost:5173,127.0.0.1:5173" \
+  SMS_DRIVER=log SMS_LOG_PATH="$SMS_LOG" OTP_RESEND_SECONDS=1 \
   exec php -S "127.0.0.1:${PORT}" ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php) \
   >"$WORK/server.log" 2>&1 &
 SERVER_PID=$!
@@ -87,27 +91,45 @@ check "session cookie SameSite=Lax" yes "$([[ $session_cookie == *samesite=lax* 
 check "session cookie host-only (no Domain)" yes "$([[ $session_cookie != *domain=* ]] && echo yes || echo no)"
 check "XSRF-TOKEN readable by JS (no HttpOnly)" yes "$([[ $xsrf_cookie != *httponly* ]] && echo yes || echo no)"
 
+# the code in the last SMS to the number (the log driver writes the whole message)
+last_code() { grep -o "#[0-9]\{6\}" "$SMS_LOG" 2>/dev/null | tail -1 | tr -d '#'; }
+
 # request bodies (built here, not inline inside $(...), where the quotes would keep their backslashes)
-REGISTER="{\"name\":\"CSRF check\",\"email\":\"$EMAIL\",\"password\":\"$PASS\",\"password_confirmation\":\"$PASS\"}"
-LOGIN="{\"email\":\"$EMAIL\",\"password\":\"$PASS\"}"
-LOGIN_WRONG="{\"email\":\"$EMAIL\",\"password\":\"wrong-password\"}"
-check "register without X-XSRF-TOKEN" 419 "$(request POST /api/v1/auth/register "$SPA" "" "$REGISTER")"
-check "register with a forged X-XSRF-TOKEN" 419 "$(request POST /api/v1/auth/register "$SPA" "forged-token" "$REGISTER")"
-check "register from another origin (no session at all)" 403 "$(request POST /api/v1/auth/register "https://evil.example" "$(xsrf)" "$REGISTER")"
-check "register with the cookie's token" 201 "$(request POST /api/v1/auth/register "$SPA" "$(xsrf)" "$REGISTER")"
-check "GET /me after register" 200 "$(request GET /api/v1/me)"
-check "  /me shows the new email" "$EMAIL" "$(json_field data.email)"
+SEND="{\"phone\":\"$PHONE\"}"
+verify_body() { printf '{"phone":"%s","code":"%s"%s}' "$PHONE" "$1" "${2:+,\"name\":\"$2\"}"; }
+
+check "send a code without X-XSRF-TOKEN" 419 "$(request POST /api/v1/auth/otp/send "$SPA" "" "$SEND")"
+check "send a code with a forged X-XSRF-TOKEN" 419 "$(request POST /api/v1/auth/otp/send "$SPA" "forged-token" "$SEND")"
+check "send a code from another origin (no session at all)" 403 "$(request POST /api/v1/auth/otp/send "https://evil.example" "$(xsrf)" "$SEND")"
+check "  no SMS was written for the refused requests" "" "$(last_code)"
+check "send a code with the cookie's token" 200 "$(request POST /api/v1/auth/otp/send "$SPA" "$(xsrf)" "$SEND")"
+CODE="$(last_code)"
+check "  the log driver got a six-digit code" yes "$([[ $CODE =~ ^[0-9]{6}$ ]] && echo yes || echo no)"
+
+check "verify without X-XSRF-TOKEN" 419 "$(request POST /api/v1/auth/otp/verify "$SPA" "" "$(verify_body "$CODE" "CSRF check")")"
+check "verify a new number without a name (CSRF passes, 422)" 422 "$(request POST /api/v1/auth/otp/verify "$SPA" "$(xsrf)" "$(verify_body "$CODE")")"
+check "  the answer asks for the name" name_required "$(json_field reason)"
+check "verify with the name and the token" 201 "$(request POST /api/v1/auth/otp/verify "$SPA" "$(xsrf)" "$(verify_body "$CODE" "CSRF check")")"
+remember_cookie=$(grep -i '^set-cookie: remember_web_' "$WORK/h" | tr 'A-Z' 'a-z')
+check "  remember-me cookie HttpOnly" yes "$([[ $remember_cookie == *httponly* ]] && echo yes || echo no)"
+check "  remember-me cookie SameSite=Lax" yes "$([[ $remember_cookie == *samesite=lax* ]] && echo yes || echo no)"
+check "GET /me after sign-up" 200 "$(request GET /api/v1/me)"
+check "  /me shows the number" "$PHONE" "$(json_field data.phone)"
 
 check "logout without X-XSRF-TOKEN" 419 "$(request POST /api/v1/auth/logout)"
 check "  still signed in after the refused logout" 200 "$(request GET /api/v1/me)"
 check "logout with the token" 204 "$(request POST /api/v1/auth/logout "$SPA" "$(xsrf)")"
 check "GET /me after logout" 401 "$(request GET /api/v1/me)"
 
-check "login with a wrong password (CSRF passes, 422)" 422 "$(request POST /api/v1/auth/login "$SPA" "$(xsrf)" "$LOGIN_WRONG")"
-check "  the answer is the wrong-credentials message" "ایمیل یا کلمه عبور درست نیست." "$(json_field errors.email.0)"
-check "login without X-XSRF-TOKEN" 419 "$(request POST /api/v1/auth/login "$SPA" "" "$LOGIN")"
-check "login with the token" 200 "$(request POST /api/v1/auth/login "$SPA" "$(xsrf)" "$LOGIN")"
-check "GET /me after login" 200 "$(request GET /api/v1/me)"
+sleep 1.2
+check "send a code again (existing customer)" 200 "$(request POST /api/v1/auth/otp/send "$SPA" "$(xsrf)" "$SEND")"
+CODE="$(last_code)"
+WRONG="$(printf '%06d' $(( (10#$CODE + 1) % 1000000 )))"
+check "verify a wrong code (CSRF passes, 422)" 422 "$(request POST /api/v1/auth/otp/verify "$SPA" "$(xsrf)" "$(verify_body "$WRONG")")"
+check "  the answer is wrong_code" wrong_code "$(json_field reason)"
+check "verify the right code" 200 "$(request POST /api/v1/auth/otp/verify "$SPA" "$(xsrf)" "$(verify_body "$CODE")")"
+check "GET /me after sign-in" 200 "$(request GET /api/v1/me)"
+check "the old email login route is gone" 404 "$(request POST /api/v1/auth/login "$SPA" "$(xsrf)" '{"email":"a@b.c","password":"x"}')"
 check "logout" 204 "$(request POST /api/v1/auth/logout "$SPA" "$(xsrf)")"
 
 echo

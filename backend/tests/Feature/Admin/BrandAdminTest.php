@@ -81,7 +81,8 @@ class BrandAdminTest extends TestCase
         $url = $brand->logoUrl();
         $this->assertSame("/uploads/{$media->uuid}/logo.webp", $url);
         $this->assertStringNotContainsString('my-private-photo-name', $url);
-        $this->assertStringNotContainsString((string) $media->id.'/', $url, 'no database id in the URL');
+        // A path segment, not any "1/": a random uuid can end in the id's digit (flaky 1 in 16).
+        $this->assertStringNotContainsString('/'.$media->id.'/', $url, 'no database id in the URL');
 
         $webp = Storage::disk('uploads')->get("{$media->uuid}/logo.webp");
         $this->assertSame('RIFF', substr($webp, 0, 4));

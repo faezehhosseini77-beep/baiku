@@ -22,6 +22,7 @@ trait UsesSiteFixture
         foreach (array_unique(config('site.pages')) as $file) {
             File::put($this->siteDir.'/'.$file, $this->fixtureHtml($file));
         }
+        File::put($this->siteDir.'/assets/main-fixture.js', "// fixture\n");
 
         config(['site.path' => $this->siteDir]);
         $this->beforeApplicationDestroyed(fn () => File::deleteDirectory($root));
@@ -29,6 +30,7 @@ trait UsesSiteFixture
 
     protected function fixtureHtml(string $file): string
     {
-        return "<!doctype html><html lang=\"fa\" dir=\"rtl\"><title>FIXTURE {$file}</title></html>\n";
+        return "<!doctype html><html lang=\"fa\" dir=\"rtl\"><title>FIXTURE {$file}</title>"
+            ."<script type=\"module\" src=\"/site/assets/main-fixture.js\"></script></html>\n";
     }
 }

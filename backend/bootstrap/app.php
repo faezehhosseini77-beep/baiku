@@ -20,9 +20,12 @@ return Application::configure(basePath: dirname(__DIR__))
         // Every other caller stays stateless, as the public catalog is today.
         $middleware->statefulApi();
 
-        // Stage 8-1. Appended after TrustProxies, so request->secure() honours trusted
-        // proxies. SecurityHeaders comes first so it also wraps ForceHttps' redirect.
-        $middleware->append([SecurityHeaders::class, ForceHttps::class]);
+        // Stage 8-1. ForceHttps is appended after TrustProxies, so request->secure() honours
+        // trusted proxies. SecurityHeaders is the outermost global middleware (stage 9-2), so it
+        // also wraps ForceHttps' redirect and the maintenance-mode 503, which stops a request
+        // before any later global middleware runs.
+        $middleware->prepend(SecurityHeaders::class);
+        $middleware->append(ForceHttps::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

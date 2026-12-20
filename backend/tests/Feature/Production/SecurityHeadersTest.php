@@ -6,10 +6,20 @@ use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\UsesSiteFixture;
 use Tests\TestCase;
 
 class SecurityHeadersTest extends TestCase
 {
+    use UsesSiteFixture;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->useSiteFixture();
+    }
+
     /**
      * @return array<string, array{string, int}>
      */

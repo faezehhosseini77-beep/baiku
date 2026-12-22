@@ -15,8 +15,9 @@ use LogicException;
 /**
  * An order and its snapshot (architecture B-4-4, B-6).
  *
- * status is not fillable: an order is created as pending, and after that only
- * App\Services\Orders\OrderStatusChanger may change it (any other save that changes it throws).
+ * status and paid_at are not fillable: an order is created as awaiting_payment with its stock
+ * reserved until payment_expires_at, and after that only App\Services\Orders\OrderStatusChanger
+ * may change them (any other save that changes them throws).
  */
 #[Fillable([
     'user_id',
@@ -34,6 +35,7 @@ use LogicException;
     'customer_note',
     'idempotency_key',
     'placed_at',
+    'payment_expires_at',
 ])]
 class Order extends Model
 {
@@ -48,7 +50,7 @@ class Order extends Model
     private static bool $statusChangeAllowed = false;
 
     protected $attributes = [
-        'status' => 'pending',
+        'status' => 'awaiting_payment',
         'shipping_total' => 0,
         'discount_total' => 0,
     ];
@@ -68,6 +70,8 @@ class Order extends Model
             'discount_total' => 'integer',
             'grand_total' => 'integer',
             'placed_at' => 'datetime',
+            'payment_expires_at' => 'datetime',
+            'paid_at' => 'datetime',
         ];
     }
 
@@ -77,18 +81,27 @@ class Order extends Model
             $order->order_number ??= static::newOrderNumber();
             $order->placed_at ??= now();
 
-            if ($order->status !== OrderStatus::Pending) {
-                throw new LogicException('A new order is always pending.');
+            if ($order->status !== OrderStatus::AwaitingPayment || $order->paid_at !== null) {
+                throw new LogicException('A new order is always awaiting payment.');
+            }
+
+            if ($order->payment_expires_at === null) {
+                throw new LogicException('A new order needs a payment deadline.');
             }
         });
 
         static::updating(function (Order $order) {
-            if ($order->isDirty('status') && ! self::$statusChangeAllowed) {
-                throw new LogicException('Order status changes only through OrderStatusChanger.');
+            if ($order->isDirty(['status', 'paid_at']) && ! self::$statusChangeAllowed) {
+                throw new LogicException('Order status and payment change only through OrderStatusChanger.');
             }
 
             if ($order->isDirty('order_number')) {
                 throw new LogicException('An order number never changes.');
+            }
+
+            // The hold is fixed when the order is placed; retrying payment never extends it.
+            if ($order->isDirty('payment_expires_at')) {
+                throw new LogicException('An order\'s payment deadline never changes.');
             }
         });
     }
@@ -147,5 +160,19 @@ class Order extends Model
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class)->orderBy('id');
+    }
+
+    /** Every attempt to pay this order, oldest first. */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class)->orderBy('id');
+    }
+
+    /** Unpaid and its stock hold has not run out yet: the customer may still pay. */
+    public function isAwaitingPayment(): bool
+    {
+        return $this->status === OrderStatus::AwaitingPayment
+            && $this->payment_expires_at !== null
+            && $this->payment_expires_at->isFuture();
     }
 }

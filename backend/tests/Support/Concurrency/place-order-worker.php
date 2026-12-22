@@ -79,7 +79,7 @@ try {
         'postal_code' => '1234567890',
         'address_line' => 'نشانی آزمون هم‌زمانی، پلاک ۱',
         'customer_note' => null,
-    ], PaymentMethod::CashOnDelivery);
+    ], PaymentMethod::Online);
 
     $out += ['result' => $placed->created ? 'created' : 'existing', 'order_number' => $placed->order->order_number];
 } catch (OrderConflict $conflict) {

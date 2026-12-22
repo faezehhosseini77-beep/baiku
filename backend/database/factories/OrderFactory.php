@@ -7,12 +7,14 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\ProductVariant;
 use App\Models\User;
+use App\Services\Orders\OrderStatusChanger;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
 /**
- * Orders made by the factory are pending, like every new order; other statuses are
- * reached only through OrderStatusChanger.
+ * Orders made by the factory are awaiting payment with a hold of payment.hold_minutes, like
+ * every new order; paid() marks them paid, and other statuses are reached only through
+ * OrderStatusChanger.
  *
  * @extends Factory<Order>
  */
@@ -27,7 +29,7 @@ class OrderFactory extends Factory
     {
         return [
             'user_id' => User::factory(),
-            'payment_method' => PaymentMethod::CashOnDelivery,
+            'payment_method' => PaymentMethod::Online,
             'subtotal' => 0,
             'shipping_total' => 0,
             'discount_total' => 0,
@@ -40,7 +42,20 @@ class OrderFactory extends Factory
             'address_line' => 'خیابان نمونه، پلاک ۱',
             'customer_note' => null,
             'idempotency_key' => (string) Str::uuid(),
+            'payment_expires_at' => fn () => now()->addMinutes((int) config('payment.hold_minutes')),
         ];
+    }
+
+    /** Paid (pending, waiting for the shop), as after a verified payment. */
+    public function paid(): static
+    {
+        return $this->afterCreating(fn (Order $order) => app(OrderStatusChanger::class)->markPaid($order));
+    }
+
+    /** Unpaid, and its payment hold has already run out. */
+    public function expired(): static
+    {
+        return $this->state(fn () => ['payment_expires_at' => now()->subMinute()]);
     }
 
     /**

@@ -40,6 +40,7 @@ class AdminPanelProvider extends PanelProvider
             ->defaultAvatarProvider(LocalAvatarProvider::class) // no user names sent to ui-avatars.com
             ->colors([
                 'primary' => Color::Red,
+                'violet' => Color::Violet, // OrderStatus::AwaitingPayment
             ])
             ->navigationGroups(['فروش', 'کاتالوگ', 'تنظیمات'])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')

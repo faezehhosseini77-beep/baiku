@@ -3,11 +3,14 @@
 namespace Tests\Feature\Orders;
 
 use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Payment;
 use App\Models\ProductVariant;
 use App\Models\Setting;
 use App\Models\User;
+use Illuminate\Database\Eloquent\MassAssignmentException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use LogicException;
 use Tests\TestCase;
@@ -43,7 +46,7 @@ class OrderModelTest extends TestCase
         $order = Order::factory()->for($user)->withLines([[$variant, 2]], shipping: 50_000)->create();
 
         $order->refresh();
-        $this->assertSame(PaymentMethod::CashOnDelivery, $order->payment_method);
+        $this->assertSame(PaymentMethod::Online, $order->payment_method);
         $this->assertSame(500_000, $order->subtotal);
         $this->assertSame(550_000, $order->grand_total);
         $this->assertNotNull($order->placed_at);
@@ -55,6 +58,43 @@ class OrderModelTest extends TestCase
         $this->assertSame([$variant->product->name, '90/90-17', $variant->sku, 250_000, 2, 500_000], [$item->product_name, $item->variant_label, $item->sku, $item->unit_price, $item->quantity, $item->line_total]);
         $this->assertTrue($item->variant->is($variant));
         $this->assertTrue($variant->orderItems->first()->is($item));
+    }
+
+    public function test_an_order_awaits_payment_only_until_its_hold_runs_out(): void
+    {
+        $this->freezeTime();
+        $order = Order::factory()->create();
+
+        $this->assertNull($order->paid_at);
+        $this->assertTrue($order->isAwaitingPayment());
+        $this->assertSame(now()->addMinutes(15)->timestamp, $order->payment_expires_at->timestamp);
+
+        $this->travel(15)->minutes();
+        $this->assertFalse($order->fresh()->isAwaitingPayment(), 'the hold has run out');
+
+        $this->assertFalse(Order::factory()->expired()->create()->isAwaitingPayment());
+        $this->assertFalse(Order::factory()->paid()->create()->isAwaitingPayment(), 'already paid');
+    }
+
+    public function test_payments_belong_to_their_order_oldest_first(): void
+    {
+        $order = Order::factory()->withLines([[ProductVariant::factory()->create(['price' => 4_000]), 1]])->create();
+        $first = Payment::factory()->for($order)->create();
+        $second = Payment::factory()->for($order)->create();
+        Payment::factory()->create();
+
+        $this->assertSame([$first->id, $second->id], $order->payments->pluck('id')->all());
+        $this->assertTrue($first->order->is($order));
+        $this->assertSame(PaymentStatus::Pending, $first->fresh()->status);
+        $this->assertSame(4_000, $first->fresh()->amount, 'the amount of the order, in toman');
+        $this->assertNull($first->fresh()->verified_at);
+    }
+
+    public function test_nothing_on_a_payment_is_mass_assignable(): void
+    {
+        $this->expectException(MassAssignmentException::class);
+
+        Payment::query()->create(['order_id' => Order::factory()->create()->id, 'driver' => 'fake', 'amount' => 1, 'status' => 'succeeded']);
     }
 
     public function test_the_snapshot_does_not_follow_later_catalog_changes(): void

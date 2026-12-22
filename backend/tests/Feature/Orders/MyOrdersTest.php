@@ -19,7 +19,7 @@ class MyOrdersTest extends TestCase
     public function test_the_list_shows_only_my_orders_newest_first(): void
     {
         $me = User::factory()->create();
-        $old = Order::factory()->for($me)->withLines([[ProductVariant::factory()->create(), 1]])->create(['placed_at' => now()->subDays(3)]);
+        $old = Order::factory()->for($me)->paid()->withLines([[ProductVariant::factory()->create(), 1]])->create(['placed_at' => now()->subDays(3)]);
         $new = Order::factory()->for($me)->withLines([[ProductVariant::factory()->create(), 1], [ProductVariant::factory()->create(), 2]])->create(['placed_at' => now()->subDay()]);
         Order::factory()->create(); // someone else's
         (new OrderStatusChanger)->change($old, OrderStatus::Processing);

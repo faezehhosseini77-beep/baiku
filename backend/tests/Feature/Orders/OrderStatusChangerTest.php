@@ -28,6 +28,9 @@ class OrderStatusChangerTest extends TestCase
     public function test_an_order_moves_from_pending_to_delivered_step_by_step(): void
     {
         $order = Order::factory()->create();
+        $this->assertSame(OrderStatus::AwaitingPayment, $order->status);
+
+        $this->changer->markPaid($order);
         $this->assertSame(OrderStatus::Pending, $order->status);
 
         foreach ([OrderStatus::Processing, OrderStatus::Shipped, OrderStatus::Delivered] as $next) {
@@ -44,6 +47,7 @@ class OrderStatusChangerTest extends TestCase
             [[], OrderStatus::Shipped],
             [[], OrderStatus::Delivered],
             [[], OrderStatus::Pending],
+            [[], OrderStatus::AwaitingPayment],
             [[OrderStatus::Processing], OrderStatus::Pending],
             [[OrderStatus::Processing, OrderStatus::Shipped], OrderStatus::Cancelled],
             [[OrderStatus::Processing, OrderStatus::Shipped, OrderStatus::Delivered], OrderStatus::Cancelled],
@@ -52,7 +56,7 @@ class OrderStatusChangerTest extends TestCase
         ];
 
         foreach ($refused as [$path, $to]) {
-            $order = Order::factory()->create();
+            $order = Order::factory()->paid()->create();
             foreach ($path as $step) {
                 $this->changer->change($order, $step);
             }
@@ -90,7 +94,7 @@ class OrderStatusChangerTest extends TestCase
     public function test_cancelling_while_processing_also_returns_the_stock(): void
     {
         $variant = ProductVariant::factory()->create(['stock_quantity' => 0]);
-        $order = Order::factory()->withLines([[$variant, 2]])->create();
+        $order = Order::factory()->paid()->withLines([[$variant, 2]])->create();
 
         $this->changer->change($order, OrderStatus::Processing);
         $this->assertSame(0, $variant->fresh()->stock_quantity, 'only cancelling touches stock');
@@ -149,21 +153,122 @@ class OrderStatusChangerTest extends TestCase
             $order->save();
             $this->fail('saving a new status directly should throw');
         } catch (LogicException) {
-            $this->assertSame(OrderStatus::Pending, $order->fresh()->status);
+            $this->assertSame(OrderStatus::AwaitingPayment, $order->fresh()->status);
         }
 
         // Not fillable either.
         $order = Order::factory()->create();
-        $order->update(['status' => OrderStatus::Delivered]);
-        $this->assertSame(OrderStatus::Pending, $order->fresh()->status);
+        $order->update(['status' => OrderStatus::Delivered, 'paid_at' => now()]);
+        $this->assertSame(OrderStatus::AwaitingPayment, $order->fresh()->status);
+        $this->assertNull($order->fresh()->paid_at);
     }
 
-    public function test_a_new_order_is_always_pending(): void
+    public function test_paid_at_and_the_payment_deadline_cannot_be_changed_by_saving_the_model(): void
     {
-        $this->expectException(LogicException::class);
+        $order = Order::factory()->create();
+        $deadline = $order->payment_expires_at->timestamp;
 
-        $order = Order::factory()->make();
-        $order->status = OrderStatus::Shipped;
-        $order->save();
+        foreach (['paid_at' => now(), 'payment_expires_at' => now()->addDay()] as $column => $value) {
+            try {
+                $order->fresh()->forceFill([$column => $value])->save();
+                $this->fail("saving {$column} directly should throw");
+            } catch (LogicException) {
+            }
+        }
+
+        $this->assertNull($order->fresh()->paid_at);
+        $this->assertSame($deadline, $order->fresh()->payment_expires_at->timestamp, 'retrying payment never extends the hold');
+    }
+
+    public function test_a_new_order_is_always_awaiting_payment_with_a_deadline(): void
+    {
+        $attempts = [
+            'shipped' => fn (Order $order) => $order->status = OrderStatus::Shipped,
+            'pending' => fn (Order $order) => $order->status = OrderStatus::Pending,
+            'already paid' => fn (Order $order) => $order->paid_at = now(),
+            'no deadline' => fn (Order $order) => $order->payment_expires_at = null,
+        ];
+
+        foreach ($attempts as $name => $tamper) {
+            $order = Order::factory()->make();
+            $tamper($order);
+
+            try {
+                $order->save();
+                $this->fail("a new order that is {$name} should be refused");
+            } catch (LogicException) {
+                $this->assertFalse($order->exists, $name);
+            }
+        }
+
+        $this->assertSame(0, Order::query()->count());
+    }
+
+    public function test_mark_paid_moves_an_unpaid_order_to_pending_and_records_when(): void
+    {
+        $this->freezeTime();
+        $variant = ProductVariant::factory()->create(['stock_quantity' => 0]);
+        $order = Order::factory()->withLines([[$variant, 2]])->create();
+
+        $this->changer->markPaid($order);
+
+        $this->assertSame(OrderStatus::Pending, $order->status, 'the passed model is updated');
+        $fresh = $order->fresh();
+        $this->assertSame(OrderStatus::Pending, $fresh->status);
+        $this->assertSame(now()->timestamp, $fresh->paid_at->timestamp);
+        $this->assertSame(0, $variant->fresh()->stock_quantity, 'paying does not touch the reserved stock');
+    }
+
+    public function test_mark_paid_is_refused_unless_the_order_awaits_payment(): void
+    {
+        $paid = Order::factory()->paid()->create();
+        $cancelled = Order::factory()->create();
+        $this->changer->change($cancelled, OrderStatus::Cancelled);
+        $processing = Order::factory()->paid()->create();
+        $this->changer->change($processing, OrderStatus::Processing);
+
+        foreach ([$paid, $cancelled, $processing] as $order) {
+            $before = $order->fresh();
+
+            try {
+                $this->changer->markPaid(Order::query()->find($order->id));
+                $this->fail("{$before->status->value} should not be marked paid");
+            } catch (InvalidOrderTransition $e) {
+                $this->assertSame($before->status, $e->from);
+            }
+
+            $after = $order->fresh();
+            $this->assertSame($before->status, $after->status);
+            $this->assertEquals($before->paid_at, $after->paid_at, 'paid_at is not moved');
+        }
+    }
+
+    public function test_a_stale_mark_paid_after_a_cancel_is_refused(): void
+    {
+        $variant = ProductVariant::factory()->create(['stock_quantity' => 0]);
+        $order = Order::factory()->withLines([[$variant, 1]])->create();
+        $stale = Order::query()->find($order->id);
+
+        $this->changer->change($order, OrderStatus::Cancelled);
+
+        try {
+            $this->changer->markPaid($stale);
+            $this->fail('a cancelled order should not be marked paid');
+        } catch (InvalidOrderTransition) {
+            $this->assertSame(OrderStatus::Cancelled, $order->fresh()->status);
+            $this->assertNull($order->fresh()->paid_at);
+            $this->assertSame(1, $variant->fresh()->stock_quantity);
+        }
+    }
+
+    public function test_cancelling_an_unpaid_order_returns_its_reserved_stock(): void
+    {
+        $variant = ProductVariant::factory()->create(['stock_quantity' => 1]);
+        $order = Order::factory()->expired()->withLines([[$variant, 4]])->create();
+
+        $this->changer->change($order, OrderStatus::Cancelled);
+
+        $this->assertSame(5, $variant->fresh()->stock_quantity);
+        $this->assertSame(OrderStatus::Cancelled, $order->fresh()->status);
     }
 }

@@ -28,9 +28,10 @@ use Illuminate\Support\Facades\DB;
  *    zero even if the lock were missing; sales_count goes up; the order and its
  *    snapshot lines are written.
  *
- * Any conflict throws OrderConflict and nothing is written. The demo pays on delivery
- * (D10), so stock is taken at once and the order starts as pending. No notification is
- * sent (D22).
+ * Any conflict throws OrderConflict and nothing is written. Payment is online only (stage 10):
+ * the stock is reserved at once and the order starts as awaiting_payment, held for
+ * payment.hold_minutes (payment_expires_at); an unpaid order is cancelled and its stock returned
+ * when the hold runs out. No notification is sent (D22).
  */
 class OrderPlacer
 {
@@ -130,6 +131,7 @@ class OrderPlacer
             'discount_total' => $quote->discountTotal(),
             'grand_total' => $quote->grandTotal(),
             'idempotency_key' => $idempotencyKey,
+            'payment_expires_at' => now()->addMinutes((int) config('payment.hold_minutes')),
         ]);
 
         $order->items()->createMany(array_map(fn (QuoteLine $line) => [

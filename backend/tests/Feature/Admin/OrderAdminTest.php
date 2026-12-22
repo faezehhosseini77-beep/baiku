@@ -36,9 +36,12 @@ class OrderAdminTest extends TestCase
         $this->variant->update(['price' => 1_500_000, 'stock_quantity' => 10]);
     }
 
-    private function order(array $attributes = [], int $quantity = 2): Order
+    /** A paid order (pending), unless $paid is false. */
+    private function order(array $attributes = [], int $quantity = 2, bool $paid = true): Order
     {
-        return Order::factory()->withLines([[$this->variant, $quantity]], shipping: 85_000)->create($attributes);
+        return Order::factory()->withLines([[$this->variant, $quantity]], shipping: 85_000)
+            ->when($paid, fn ($factory) => $factory->paid())
+            ->create($attributes);
     }
 
     private function moveTo(Order $order, OrderStatus ...$path): Order
@@ -162,7 +165,8 @@ class OrderAdminTest extends TestCase
             ->assertSee($order->items->first()->product_name)
             ->assertSee('۳٬۰۰۰٬۰۰۰ تومان')
             ->assertSee('مبلغ‌ها بدون مالیات است')
-            ->assertSee('پرداخت در محل یا هماهنگی تلفنی')
+            ->assertSee('پرداخت اینترنتی')
+            ->assertDontSee('پرداخت در محل')
             ->assertSee($order->province)
             ->assertSee($order->city);
     }
@@ -172,6 +176,7 @@ class OrderAdminTest extends TestCase
         $this->actingAs(User::factory()->staff()->create());
 
         $expected = [
+            'awaiting_payment' => ['status_cancelled'],
             'pending' => ['status_processing', 'status_cancelled'],
             'processing' => ['status_shipped', 'status_cancelled'],
             'shipped' => ['status_delivered'],
@@ -179,6 +184,7 @@ class OrderAdminTest extends TestCase
             'cancelled' => [],
         ];
         $paths = [
+            'awaiting_payment' => [],
             'pending' => [],
             'processing' => [OrderStatus::Processing],
             'shipped' => [OrderStatus::Processing, OrderStatus::Shipped],
@@ -188,7 +194,8 @@ class OrderAdminTest extends TestCase
         $all = ['status_processing', 'status_shipped', 'status_delivered', 'status_cancelled'];
 
         foreach ($paths as $name => $path) {
-            $order = $this->moveTo($this->order(), ...$path);
+            $order = $this->moveTo($this->order(paid: $name !== 'awaiting_payment'), ...$path);
+            $this->assertSame($name, $order->status->value);
             $page = Livewire::test(ViewOrder::class, ['record' => $order->order_number]);
             foreach ($all as $action) {
                 in_array($action, $expected[$name], true)
@@ -197,6 +204,28 @@ class OrderAdminTest extends TestCase
             }
             $page->assertActionVisible('print');
         }
+    }
+
+    public function test_staff_can_cancel_an_unpaid_order_but_never_mark_it_paid(): void
+    {
+        $this->actingAs(User::factory()->staff()->create());
+        $order = $this->order(quantity: 3, paid: false);
+
+        Livewire::test(ViewOrder::class, ['record' => $order->order_number])
+            ->assertSee('در انتظار پرداخت')
+            ->assertDontSee('ثبت پرداخت')
+            ->assertActionDoesNotExist('status_pending')
+            ->callAction('status_cancelled')
+            ->assertNotified('وضعیت سفارش «لغو شده» شد.');
+
+        $this->assertSame(OrderStatus::Cancelled, $order->fresh()->status);
+        $this->assertNull($order->fresh()->paid_at);
+        $this->assertSame(13, $this->variant->fresh()->stock_quantity, 'the reserved units are back');
+
+        // and the service itself refuses it, whatever a page sends
+        $unpaid = $this->order(paid: false);
+        $this->expectException(InvalidOrderTransition::class);
+        app(OrderStatusChanger::class)->change($unpaid, OrderStatus::Pending);
     }
 
     public function test_staff_moves_an_order_along_and_cancelling_returns_stock(): void

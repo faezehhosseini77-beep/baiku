@@ -20,6 +20,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // Every other caller stays stateless, as the public catalog is today.
         $middleware->statefulApi();
 
+        // The bank posts the customer back from its own site, without our CSRF token. The
+        // callback changes nothing on the request's word: it asks the gateway (stage 10-3).
+        $middleware->validateCsrfTokens(except: ['payments/callback/*']);
+
         // Stage 8-1. ForceHttps is appended after TrustProxies, so request->secure() honours
         // trusted proxies. SecurityHeaders is the outermost global middleware (stage 9-2), so it
         // also wraps ForceHttps' redirect and the maintenance-mode 503, which stops a request

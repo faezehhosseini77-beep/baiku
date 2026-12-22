@@ -35,7 +35,7 @@ class MyOrdersTest extends TestCase
             ->assertJsonPath('data.1.status_label', 'در حال آماده‌سازی')
             ->assertJsonPath('meta.total', 2)
             ->assertExactJsonStructure([
-                'data' => ['*' => ['order_number', 'status', 'status_label', 'payment_method', 'payment_method_label', 'grand_total', 'items_count', 'placed_at']],
+                'data' => ['*' => ['order_number', 'status', 'status_label', 'payment_method', 'payment_method_label', 'grand_total', 'items_count', 'placed_at', 'can_pay', 'payment_expires_at', 'paid_at']],
                 'links' => ['first', 'last', 'prev', 'next'],
                 'meta' => ['current_page', 'from', 'last_page', 'links' => ['*' => ['url', 'label', 'page', 'active']], 'path', 'per_page', 'to', 'total'],
             ]);

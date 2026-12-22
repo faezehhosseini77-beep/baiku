@@ -27,6 +27,8 @@ class OrderSchemaTest extends TestCase
 
     private const OUT_OF_RANGE = 1264;
 
+    private const NOT_NULL = 1048;
+
     public function test_order_tables_and_columns_exist(): void
     {
         $this->assertTrue(Schema::hasColumns('orders', [
@@ -36,7 +38,7 @@ class OrderSchemaTest extends TestCase
             'idempotency_key', 'placed_at', 'payment_expires_at', 'paid_at', 'created_at', 'updated_at',
         ]));
         $this->assertTrue(Schema::hasColumns('payments', [
-            'id', 'order_id', 'status', 'driver', 'amount', 'authority', 'ref_id', 'card_pan', 'failure_reason', 'verified_at', 'created_at', 'updated_at',
+            'id', 'order_id', 'token', 'status', 'driver', 'amount', 'authority', 'ref_id', 'card_pan', 'failure_reason', 'verified_at', 'created_at', 'updated_at',
         ]));
         $this->assertTrue(Schema::hasColumns('order_items', [
             'id', 'order_id', 'variant_id', 'product_name', 'variant_label', 'sku', 'specs_snapshot', 'unit_price', 'quantity', 'line_total',
@@ -179,6 +181,15 @@ class OrderSchemaTest extends TestCase
         $this->assertQueryFails(self::DUPLICATE_ENTRY, fn () => DB::table('payments')->where('id', $failed)->update(['status' => 'succeeded']));
     }
 
+    public function test_a_payment_token_is_required_and_unique(): void
+    {
+        $order = Order::factory()->create();
+        DB::table('payments')->insert($this->paymentRow($order, ['token' => str_repeat('k', 40)]));
+
+        $this->assertQueryFails(self::DUPLICATE_ENTRY, fn () => DB::table('payments')->insert($this->paymentRow($order, ['token' => str_repeat('k', 40)])));
+        $this->assertQueryFails(self::NOT_NULL, fn () => DB::table('payments')->insert($this->paymentRow($order, ['token' => null])));
+    }
+
     public function test_an_order_with_payments_cannot_be_deleted(): void
     {
         $order = Order::factory()->create();
@@ -202,6 +213,7 @@ class OrderSchemaTest extends TestCase
             'driver' => 'fake',
             'amount' => 1000,
             'authority' => 'AUTH-'.$n,
+            'token' => str_pad((string) $n, 40, 't'),
             'created_at' => now(),
             'updated_at' => now(),
             ...$overrides,

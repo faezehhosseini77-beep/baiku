@@ -96,6 +96,15 @@ class AppServiceProvider extends ServiceProvider
             max(1, (int) config('otp.send_per_ip_hourly')),
         )->by('otp-send:'.$request->ip())->response(self::tooManyOtpRequests(...)));
 
+        // Online payment (stage 10-3): starting an attempt per user, the bank's callback per IP.
+        RateLimiter::for('payment-start', fn (Request $request) => Limit::perMinute(
+            max(1, (int) config('payment.start_per_minute')),
+        )->by('payment-start:'.$request->user()?->getAuthIdentifier()));
+
+        RateLimiter::for('payment-callback', fn (Request $request) => Limit::perMinute(
+            max(1, (int) config('payment.callback_per_minute')),
+        )->by('payment-callback:'.$request->ip()));
+
         RateLimiter::for('otp-verify', fn (Request $request) => Limit::perMinute(
             max(1, (int) config('otp.verify_per_ip_minute')),
         )->by('otp-verify:'.$request->ip())->response(self::tooManyOtpRequests(...)));

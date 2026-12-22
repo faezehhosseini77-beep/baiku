@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\CartController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\OrderController;
+use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Middleware\RequireSpaSession;
 use Illuminate\Support\Facades\Route;
@@ -30,6 +31,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/', [OrderController::class, 'store'])->middleware('throttle:orders')->name('store');
         Route::get('/', [OrderController::class, 'index'])->middleware('throttle:catalog')->name('index');
         Route::get('/{orderNumber}', [OrderController::class, 'show'])->middleware('throttle:catalog')->name('show');
+        // Online payment (stage 10-3): a new attempt while the order awaits payment.
+        Route::post('/{orderNumber}/pay', [PaymentController::class, 'start'])->middleware('throttle:payment-start')->name('pay');
     });
 
     // Customer sign-in (stage 9-5): mobile number + SMS code. Only for the site's own origin,

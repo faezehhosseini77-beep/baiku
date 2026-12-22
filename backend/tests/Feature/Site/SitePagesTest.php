@@ -181,7 +181,12 @@ class SitePagesTest extends TestCase
                 continue;
             }
 
-            $uri = '/'.ltrim(preg_replace('/\{[^}]+\}/', 'x', $route->uri()), '/');
+            // A parameter with a pattern gets a value that fits it (e.g. a 40-character token).
+            $uri = '/'.ltrim(preg_replace_callback('/\{([^}:?]+)[^}]*\}/', function (array $m) use ($route) {
+                $pattern = $route->wheres[$m[1]] ?? null;
+
+                return $pattern === null ? 'x' : collect(['x', str_repeat('a', 40), '1'])->first(fn (string $v) => preg_match('/^'.$pattern.'$/', $v)) ?? 'x';
+            }, $route->uri()), '/');
             $matched = Route::getRoutes()->match(Request::create($uri));
 
             $this->assertFalse(str_starts_with((string) $matched->getName(), 'site.'), "{$uri} would be served by the storefront");

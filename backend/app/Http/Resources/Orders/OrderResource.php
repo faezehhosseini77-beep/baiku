@@ -9,6 +9,8 @@ use Illuminate\Http\Request;
 /**
  * One order with its address and lines, all from the snapshot: renaming, repricing or
  * archiving a variant later changes nothing here. No variant ids or stock are shown.
+ * last_payment (with latestPayment loaded) is the newest attempt, for the result page; the
+ * gateway's ids and the card number are not shown.
  *
  * @mixin Order
  */
@@ -33,6 +35,12 @@ class OrderResource extends OrderListResource
                 'address_line' => $this->address_line,
             ],
             'customer_note' => $this->customer_note,
+            'last_payment' => $this->whenLoaded('latestPayment', fn () => $this->latestPayment === null ? null : [
+                'status' => $this->latestPayment->status->value,
+                'status_label' => $this->latestPayment->status->label(),
+                'message' => $this->latestPayment->status->customerMessage(),
+                'ref_id' => $this->latestPayment->ref_id,
+            ]),
             'items' => $this->whenLoaded('items', fn () => $this->items->map(fn (OrderItem $item) => [
                 'product_name' => $item->product_name,
                 'variant_label' => $item->variant_label,

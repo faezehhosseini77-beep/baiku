@@ -33,6 +33,18 @@ enum PaymentStatus: string implements HasColor, HasLabel
         };
     }
 
+    /** What the customer reads on the result page after the bank (stage 10 decision 4). */
+    public function customerMessage(): string
+    {
+        return match ($this) {
+            self::Pending => 'نتیجهٔ پرداخت هنوز از بانک دریافت نشده است. چند لحظه بعد دوباره بررسی کنید.',
+            self::Succeeded => 'پرداخت با موفقیت انجام شد و سفارش شما ثبت شد.',
+            self::Failed => 'پرداخت ناموفق بود. اگر مبلغی از حساب شما کم شده، بانک حداکثر تا ۷۲ ساعت آن را برمی‌گرداند.',
+            self::Cancelled => 'پرداخت در صفحهٔ بانک لغو شد. تا پایان مهلت می‌توانید دوباره پرداخت کنید.',
+            self::Expired => 'مهلت پرداخت این سفارش تمام شده بود و پرداخت تأیید نشد. اگر مبلغی از حساب شما کم شده، بانک حداکثر تا ۷۲ ساعت آن را برمی‌گرداند.',
+        };
+    }
+
     public function getLabel(): string
     {
         return $this->label();

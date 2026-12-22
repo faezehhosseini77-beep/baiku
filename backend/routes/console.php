@@ -22,3 +22,12 @@ Schedule::command('model:prune', ['--model' => [OtpCode::class]])
     ->timezone('Asia/Tehran')
     ->withoutOverlapping()
     ->description('Delete old SMS sign-in codes (OtpCode)');
+
+/*
+| Stage 10 decision 2: every minute, cancel unpaid orders whose payment hold has run out, so
+| their reserved stock comes back within about a minute of PAYMENT_HOLD_MINUTES.
+*/
+Schedule::command('baiku:expire-payments')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->description('Cancel unpaid orders after the payment hold and return their stock');

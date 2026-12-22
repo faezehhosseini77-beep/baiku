@@ -27,6 +27,10 @@ return [
     // Decision 2: how long an unpaid order keeps its stock before it is cancelled.
     'hold_minutes' => (int) env('PAYMENT_HOLD_MINUTES', 15),
 
+    // Starting a payment: per signed-in user. The gateway's callback: per IP.
+    'start_per_minute' => 5,
+    'callback_per_minute' => 30,
+
     'sandbox' => [
         // How long the pretend bank remembers a payment (longer than the hold).
         'ttl_minutes' => 60,

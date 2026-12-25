@@ -7,6 +7,7 @@ use App\Filament\Resources\Products\Pages\CreateProduct;
 use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Filament\Resources\Products\Pages\ListProducts;
 use App\Filament\Resources\Products\ProductFormData;
+use App\Http\Controllers\Site\PageController;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
@@ -405,6 +406,23 @@ class ProductAdminTest extends TestCase
             ->filterTable('is_active', false)
             ->assertCanSeeTableRecords([$archived])
             ->assertCanNotSeeTableRecords([$tire, $oil]);
+    }
+
+    public function test_the_form_accepts_only_slugs_the_product_page_can_open(): void
+    {
+        app()->setLocale('fa'); // what UsePanelLocale does on every panel request
+        $page = '/^'.PageController::SLUG_PATTERN.'$/';
+        foreach (['لاستیک-جلو', 'pirelli-۹۰', 'café', 'با فاصله', 'a/b'] as $slug) {
+            $this->assertDoesNotMatchRegularExpression($page, $slug);
+            $errors = $this->createTire([$this->tireVariant('SLUG-1', 1_000_000)], slug: $slug)->assertHasFormErrors(['slug'])->errors();
+            $this->assertSame(['نامک (slug) فقط می‌تواند حروف انگلیسی، عدد، خط تیره و زیرخط داشته باشد.'], $errors->get('data.slug'));
+        }
+        $this->assertDatabaseMissing('product_variants', ['sku' => 'SLUG-1']);
+
+        foreach (['pirelli-diablo-90-90-17', 'Tire_2'] as $i => $slug) {
+            $this->assertMatchesRegularExpression($page, $slug);
+            $this->createTire([$this->tireVariant("SLUG-OK-{$i}", 1_000_000)], slug: $slug)->assertHasNoFormErrors();
+        }
     }
 
     /* ---------- helpers ---------- */

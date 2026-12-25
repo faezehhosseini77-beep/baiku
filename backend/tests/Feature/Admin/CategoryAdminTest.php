@@ -65,7 +65,7 @@ class CategoryAdminTest extends TestCase
             ->assertHasFormErrors(['name' => 'required', 'slug' => 'unique', 'kind' => 'required']);
 
         Livewire::test(CreateCategory::class)
-            ->fillForm(['name' => 'x', 'slug' => 'با فاصله', 'kind' => 'tire'])
+            ->fillForm(['name' => 'x', 'slug' => 'لاستیک', 'kind' => 'tire'])
             ->call('create')
             ->assertHasFormErrors(['slug']);
     }

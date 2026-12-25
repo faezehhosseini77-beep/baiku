@@ -118,7 +118,7 @@ class ProductResource extends Resource
                     ->label('نامک (slug)')
                     ->required()
                     ->maxLength(255)
-                    ->alphaDash()
+                    ->rule('alpha_dash:ascii') // without ascii, Persian letters pass too
                     ->unique(ignoreRecord: true)
                     ->helperText('در آدرس صفحهٔ محصول می‌آید؛ فقط حروف انگلیسی کوچک، عدد و خط تیره، مثل pirelli-diablo-90-90-17.'),
                 Textarea::make('description')

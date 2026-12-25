@@ -19,7 +19,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class PageController extends Controller
 {
-    /** Slugs as ProductWriter accepts them (alpha_dash, at most 255 characters). */
+    /** Slugs as ProductWriter accepts them (alpha_dash:ascii, at most 255 characters). */
     public const SLUG_PATTERN = '[A-Za-z0-9_-]{1,255}';
 
     public function __invoke(Request $request, ?string $page = null): Response

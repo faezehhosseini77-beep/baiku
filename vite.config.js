@@ -11,8 +11,8 @@ const page = (name) => fileURLToPath(new URL(name, import.meta.url))
 const apiProxy = process.env.VITE_API_PROXY || 'http://127.0.0.1:8000'
 
 export default defineConfig({
-  // اسم مخزن در گیت‌هاب (آدرس سایت: https://USERNAME.github.io/baiku/)
-  // اگر روی GitHub Pages منتشر نمی‌کنید می‌توانید این خط را بردارید
+  // فقط برای نسخه‌ی نمایشی GitHub Pages (npm run build). سایت واقعی با npm run build:site
+  // ساخته می‌شود که خودش base را /site/ می‌گذارد (docs/deploy.md).
   base: '/baiku/',
   server: {
     proxy: {

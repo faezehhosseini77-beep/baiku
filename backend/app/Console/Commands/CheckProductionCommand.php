@@ -18,7 +18,7 @@ class CheckProductionCommand extends Command
 {
     protected $signature = 'baiku:check-production';
 
-    protected $description = 'Check that the production settings are safe (debug off, HTTPS, secure cookies, real host, writable folders, storefront build, SMS driver)';
+    protected $description = 'Check that the production settings are safe (debug off, HTTPS, secure cookies, real host, writable folders, storefront build, SMS driver, payment gateway)';
 
     /** Hosts that only exist on a developer machine, or the template's placeholder. */
     private const LOCAL_HOSTS = ['localhost', '127.0.0.1', '::1', '[::1]', '0.0.0.0'];

@@ -33,7 +33,8 @@ export function statusNote(row) {
 }
 
 /*
-  سبد + quote → { rows, subtotal, shippingTotal, discountTotal, grandTotal, orderable, confirmed, hasChanges }
+  سبد + quote → { rows, subtotal, shipping, shippingTotal, discountTotal, grandTotal, orderable, confirmed, hasChanges }
+  shippingTotal=null یعنی روش ارسال هنوز انتخاب نشده و در جمع نیست.
   confirmed=false یعنی هنوز quote نرسیده و جمع فقط تخمین از قیمت‌های ذخیره‌شده است.
 */
 export function cartView(items, quote = null) {
@@ -59,12 +60,13 @@ export function cartView(items, quote = null) {
 
   if (!quote) {
     const subtotal = rows.reduce((sum, row) => sum + row.lineTotal, 0);
-    return { rows, subtotal, shippingTotal: null, discountTotal: 0, grandTotal: subtotal, orderable: rows.length > 0, confirmed: false, hasChanges: false };
+    return { rows, subtotal, shipping: null, shippingTotal: null, discountTotal: 0, grandTotal: subtotal, orderable: rows.length > 0, confirmed: false, hasChanges: false };
   }
 
   return {
     rows,
     subtotal: quote.subtotal,
+    shipping: quote.shipping,
     shippingTotal: quote.shippingTotal,
     discountTotal: quote.discountTotal,
     grandTotal: quote.grandTotal,
@@ -87,7 +89,9 @@ export const ADDRESS_FIELDS = {
   note: "customer_note",
 };
 
-const API_TO_FORM = Object.fromEntries(Object.entries(ADDRESS_FIELDS).map(([form, api]) => [api, form]));
+export const SHIPPING_REQUIRED = "روش ارسال را انتخاب کنید.";
+
+const API_TO_FORM = { ...Object.fromEntries(Object.entries(ADDRESS_FIELDS).map(([form, api]) => [api, form])), shipping_method: "shipping" };
 
 const digits = (v) => toEnglishDigits(String(v ?? "")).replace(/[\s-]/g, "");
 
@@ -147,6 +151,7 @@ export function orderBody(quote, values) {
     items: orderLines(quote),
     expected_total: quote.grandTotal,
     payment_method: PAYMENT_METHOD,
+    shipping_method: quote.shipping?.method ?? null, // همانی که سرور برای این شهر قیمت داده
     ...addressPayload(values),
   };
 }

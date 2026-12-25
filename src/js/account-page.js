@@ -6,6 +6,7 @@
     و جزئیات هر سفارش (GET /orders/{number}) از snapshot خود سفارش.
   - جزئیات آدرس خودش را دارد (?order=BK-…) تا دکمه‌ی بازگشت مرورگر و لینک مستقیم کار کنند.
 */
+import { COLLECT_NOTE, shippingLine, shippingName } from "./shipping.js";
 import "./common.js";
 import { session } from "./session.js";
 import { page as pageUrl } from "./links.js";
@@ -186,6 +187,7 @@ async function loadOrder(number) {
 
 function renderOrder(view, order) {
   document.title = `سفارش ${view.number} | BAIKU | バイク`;
+  const shipping = shippingLine(view.shipping, view.shippingTotal);
   orderBody.innerHTML = `
     <div class="bk-card p-5 sm:p-6">
       <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-bk-line">
@@ -220,7 +222,7 @@ function renderOrder(view, order) {
 
       <dl class="text-sm space-y-1.5 pt-4 mt-2 border-t border-bk-line max-w-sm mr-auto">
         <div class="flex justify-between text-bk-muted"><dt>جمع کالاها</dt><dd>${money(view.subtotal)}</dd></div>
-        <div class="flex justify-between text-bk-muted"><dt>هزینه‌ی ارسال</dt><dd>${money(view.shippingTotal)}</dd></div>
+        <div class="flex justify-between gap-x-3 text-bk-muted"><dt>${escapeHtml(shipping.label)}</dt><dd class="text-left shrink-0">${escapeHtml(shipping.value)}</dd></div>
         ${view.discountTotal ? `<div class="flex justify-between text-bk-muted"><dt>تخفیف</dt><dd>${money(view.discountTotal)}</dd></div>` : ""}
         <div class="flex justify-between font-bold text-base pt-1"><dt>مبلغ کل</dt><dd data-order-total>${money(view.grandTotal)}</dd></div>
         <p class="text-[11px] text-bk-muted">مبلغ‌ها بدون مالیات است.</p>
@@ -233,6 +235,8 @@ function renderOrder(view, order) {
           <p>${escapeHtml(view.recipient.place)}</p>
           <p>${escapeHtml(view.recipient.address)}</p>
           <p class="text-bk-muted">کد پستی: <span class="ltr-text">${escapeHtml(view.recipient.postalCode)}</span></p>
+          ${view.shipping ? `<p>روش ارسال: <b>${escapeHtml(shippingName(view.shipping))}</b></p>` : ""}
+          ${view.shipping?.collect ? `<p class="text-[11px] text-bk-muted">${COLLECT_NOTE}</p>` : ""}
         </div>
         <div class="border border-bk-line p-4 text-sm leading-7">
           <h3 class="font-bold mb-2">پرداخت</h3>

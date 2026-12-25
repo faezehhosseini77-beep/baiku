@@ -300,11 +300,19 @@ export function toQuoteLine(line) {
   };
 }
 
+// گزینه‌های ارسال همین شهر (بدون استان و شهر: خالی) و گزینه‌ی انتخاب‌شده
+function toShippingOption(option) {
+  return { method: option.method, label: option.label, collect: Boolean(option.collect), cost: option.cost };
+}
+
 export function toQuote(data) {
+  const shippingOptions = (data.shipping_options ?? []).map(toShippingOption);
   return {
     lines: (data.items ?? []).map(toQuoteLine),
     subtotal: data.subtotal,
-    shippingTotal: data.shipping_total,
+    shippingOptions,
+    shipping: shippingOptions.find((option) => option.method === data.shipping_method) ?? null,
+    shippingTotal: data.shipping_total ?? null, // null: هنوز روش ارسال انتخاب نشده
     discountTotal: data.discount_total,
     grandTotal: data.grand_total,
     orderable: Boolean(data.orderable),
@@ -330,6 +338,7 @@ export function toOrder(data) {
       ? { status: data.last_payment.status, label: data.last_payment.status_label, message: data.last_payment.message, refId: data.last_payment.ref_id ?? null }
       : null,
     subtotal: data.subtotal ?? null,
+    shipping: data.shipping ? { method: data.shipping.method, label: data.shipping.label, collect: Boolean(data.shipping.collect) } : null,
     shippingTotal: data.shipping_total ?? null,
     discountTotal: data.discount_total ?? null,
     recipient: data.recipient ?? null,

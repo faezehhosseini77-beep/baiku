@@ -78,6 +78,7 @@ export function orderDetailView(order) {
       lineTotal: item.lineTotal,
     })),
     subtotal: order.subtotal,
+    shipping: order.shipping,
     shippingTotal: order.shippingTotal,
     discountTotal: order.discountTotal,
     grandTotal: order.grandTotal,

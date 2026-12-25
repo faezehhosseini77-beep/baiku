@@ -39,6 +39,11 @@ const unavailableLine = (id) => ({ variant_id: id, status: "unavailable", status
 const apiQuote = (over = {}) => ({
   items: [apiLine()],
   subtotal: 3_500_000,
+  shipping_options: [
+    { method: "courier", label: "پیک فوری", collect: true, cost: 0 },
+    { method: "post", label: "پست پیشتاز", collect: false, cost: 85_000 },
+  ],
+  shipping_method: "post",
   shipping_total: 85_000,
   discount_total: 0,
   grand_total: 3_585_000,
@@ -185,6 +190,7 @@ test("the order sends the buyable lines with the accepted quantities and the tot
   ]);
   assert.equal(body.expected_total, 9_000_000);
   assert.equal(body.payment_method, "online");
+  assert.equal(body.shipping_method, "post", "the method the server priced");
   assert.equal(body.recipient_phone, "09123456789");
   assert.equal("price" in body.items[0] || "unit_price" in body.items[0], false, "no price from the browser");
 });
@@ -219,6 +225,7 @@ test("a different cart, total or address gets a new key; success clears it", () 
   assert.equal(keys.keyFor(body), "key-1");
   assert.equal(keys.keyFor({ ...body, expected_total: body.expected_total + 1 }), "key-2", "a confirmed new price after a 409");
   assert.equal(keys.keyFor({ ...body, city: "کرج" }), "key-3");
+  assert.notEqual(fingerprint({ ...body, shipping_method: "tipax" }), fingerprint(body), "another shipping method is another order");
   assert.equal(keys.keyFor({ ...body, items: [{ variant_id: 41, quantity: 1 }] }), "key-4");
 
   keys.clear();
@@ -269,8 +276,8 @@ test("a changed cart 409 asks the customer to check the cart", () => {
 test("401 asks for sign-in; 422 goes next to the form fields", () => {
   assert.deepEqual(checkoutErrors(new ApiError("unauthenticated", "x")).needsLogin, true);
 
-  const result = checkoutErrors(new ApiError("validation", "x", { errors: { recipient_phone: ["شماره نادرست"], postal_code: ["کد نادرست"], items: ["سبد خالی است."] } }));
-  assert.deepEqual(result.fields, { mobile: "شماره نادرست", postal: "کد نادرست" });
+  const result = checkoutErrors(new ApiError("validation", "x", { errors: { recipient_phone: ["شماره نادرست"], postal_code: ["کد نادرست"], shipping_method: ["روش نادرست"], items: ["سبد خالی است."] } }));
+  assert.deepEqual(result.fields, { mobile: "شماره نادرست", postal: "کد نادرست", shipping: "روش نادرست" });
   assert.equal(result.general, "سبد خالی است.");
 });
 

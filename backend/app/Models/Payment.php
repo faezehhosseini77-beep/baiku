@@ -61,6 +61,32 @@ class Payment extends Model
         return $this->order->order_number.'-'.$this->id;
     }
 
+    /** The gateway's name for staff. A test gateway is named as one: no money was taken. */
+    public function driverLabel(): string
+    {
+        return match ($this->driver) {
+            'sandbox' => 'بانک آزمایشی (بدون پول واقعی)',
+            'fake' => 'درگاه تست (بدون پول واقعی)',
+            default => $this->driver,
+        };
+    }
+
+    /** Why the attempt did not succeed, for staff; an unknown gateway code is shown as it is. */
+    public function failureLabel(): ?string
+    {
+        return match ($this->failure_reason) {
+            null => null,
+            'start_failed' => 'اتصال به درگاه برقرار نشد',
+            'declined' => 'بانک پرداخت را رد کرد',
+            'not_paid' => 'مشتری بدون پرداخت برگشت',
+            'cancelled' => 'انصراف مشتری در بانک',
+            'payment_expired' => 'مهلت پرداخت تمام شد',
+            'order_not_payable' => 'سفارش قبلاً پرداخت یا لغو شده بود؛ تأیید نشد',
+            'mismatch', 'amount_mismatch', 'reference_mismatch', 'unknown_authority' => 'اطلاعات پرداخت با سفارش نمی‌خواند ('.$this->failure_reason.')',
+            default => $this->failure_reason,
+        };
+    }
+
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);

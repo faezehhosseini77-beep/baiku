@@ -34,8 +34,9 @@ final class OrderStatusActions
             ->visible(fn (Order $record) => $record->status->staffCanMoveTo($status) && (auth()->user()?->can('changeStatus', $record) ?? false))
             ->requiresConfirmation()
             ->modalHeading(fn (Order $record) => $status->actionLabel().' — '.$record->order_number)
-            ->modalDescription($cancel
+            ->modalDescription(fn (Order $record) => $cancel
                 ? 'سفارش لغو می‌شود و موجودی همهٔ اقلامش برمی‌گردد. این کار برگشت‌پذیر نیست.'
+                    .($record->paid_at !== null ? ' این سفارش پرداخت شده است: بازگشت وجه خودکار نیست و باید از پنل درگاه انجام شود.' : '')
                 : 'وضعیت سفارش به «'.$status->label().'» تغییر می‌کند.')
             ->modalSubmitActionLabel($status->actionLabel())
             ->modalCancelActionLabel('انصراف') // not «لغو», right next to «لغو سفارش»

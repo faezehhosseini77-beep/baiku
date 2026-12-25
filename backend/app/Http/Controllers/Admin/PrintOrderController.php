@@ -18,6 +18,6 @@ class PrintOrderController extends Controller
     {
         Gate::authorize('print', $order);
 
-        return view('admin.orders.print', ['order' => $order->load(['items', 'user'])]);
+        return view('admin.orders.print', ['order' => $order->load(['items', 'user', 'successfulPayment'])]);
     }
 }

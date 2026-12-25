@@ -2,10 +2,12 @@
 
 namespace App\Filament\Resources\Orders;
 
+use App\Enums\OrderPaymentState;
 use App\Enums\OrderStatus;
 use App\Filament\Resources\Orders\Pages\ListOrders;
 use App\Filament\Resources\Orders\Pages\ViewOrder;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Support\Formatting\PersianDate;
 use App\Support\Formatting\Toman;
 use BackedEnum;
@@ -108,6 +110,10 @@ class OrderResource extends Resource
                     ->extraAttributes(['dir' => 'ltr'])
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('status')->label('وضعیت')->badge(),
+                TextColumn::make('payment_state')
+                    ->label('پرداخت')
+                    ->badge()
+                    ->state(fn (Order $record) => OrderPaymentState::of($record)),
                 TextColumn::make('items_count')->label('اقلام')->numeric(),
                 TextColumn::make('grand_total')
                     ->label('مبلغ کل')
@@ -118,6 +124,10 @@ class OrderResource extends Resource
                 SelectFilter::make('status')
                     ->label('وضعیت')
                     ->options(OrderStatus::class),
+                SelectFilter::make('payment_state')
+                    ->label('وضعیت پرداخت')
+                    ->options(OrderPaymentState::class)
+                    ->query(fn (Builder $query, array $data) => self::applyPaymentFilter($query, $data)),
                 Filter::make('placed_at')
                     ->label('تاریخ ثبت')
                     ->schema([
@@ -141,6 +151,14 @@ class OrderResource extends Resource
                 ViewAction::make(),
             ])
             ->toolbarActions([]);
+    }
+
+    /**
+     * @param  array{value?: ?string}  $data  an unknown value is ignored, like no filter
+     */
+    public static function applyPaymentFilter(Builder $query, array $data): Builder
+    {
+        return OrderPaymentState::tryFrom((string) ($data['value'] ?? ''))?->apply($query) ?? $query;
     }
 
     /**
@@ -178,7 +196,6 @@ class OrderResource extends Resource
                         TextEntry::make('order_number')->label('شماره سفارش')->fontFamily('mono')->copyable(),
                         TextEntry::make('status')->label('وضعیت')->badge(),
                         TextEntry::make('placed_at')->label('تاریخ ثبت')->formatStateUsing(fn (?Carbon $state) => PersianDate::long($state)),
-                        TextEntry::make('payment_method')->label('روش پرداخت'),
                         TextEntry::make('user.phone')
                             ->label('حساب مشتری')
                             ->state(fn (Order $record) => self::customerAccount($record))
@@ -198,6 +215,7 @@ class OrderResource extends Resource
                         TextEntry::make('address_line')->label('نشانی')->columnSpanFull(),
                         TextEntry::make('customer_note')->label('توضیحات مشتری')->placeholder('—')->columnSpanFull(),
                     ]),
+                self::paymentSection(),
                 Section::make('اقلام (همان‌طور که خریده شد)')
                     ->columnSpanFull()
                     ->schema([
@@ -223,6 +241,65 @@ class OrderResource extends Resource
                         TextEntry::make('shipping_total')->label('هزینهٔ ارسال')->formatStateUsing(fn (int $state) => Toman::format($state)),
                         TextEntry::make('discount_total')->label('تخفیف')->formatStateUsing(fn (int $state) => Toman::format($state)),
                         TextEntry::make('grand_total')->label('مبلغ کل')->weight('bold')->formatStateUsing(fn (int $state) => Toman::format($state)),
+                    ]),
+            ]);
+    }
+
+    /**
+     * Payment (stage 10-5), read-only: the state, the verified payment and every attempt.
+     * Card numbers are stored only as the gateway masks them.
+     */
+    private static function paymentSection(): Section
+    {
+        $date = fn (?Carbon $state) => PersianDate::long($state);
+
+        return Section::make('پرداخت')
+            ->columnSpanFull()
+            ->columns(['default' => 1, 'sm' => 2, 'lg' => 3])
+            ->schema([
+                TextEntry::make('payment_state')
+                    ->label('وضعیت پرداخت')
+                    ->badge()
+                    ->state(fn (Order $record) => OrderPaymentState::of($record))
+                    ->helperText(fn (Order $record) => OrderPaymentState::of($record) === OrderPaymentState::RefundDue
+                        ? 'بازگشت وجه خودکار نیست؛ باید از پنل درگاه انجام شود.' : null),
+                TextEntry::make('payment_method')->label('روش پرداخت'),
+                TextEntry::make('payment_expires_at')
+                    ->label('مهلت پرداخت')
+                    ->formatStateUsing($date)
+                    ->visible(fn (Order $record) => OrderPaymentState::of($record) === OrderPaymentState::Awaiting),
+                TextEntry::make('paid_at')
+                    ->label('زمان پرداخت')
+                    ->formatStateUsing($date)
+                    ->visible(fn (Order $record) => $record->paid_at !== null),
+                TextEntry::make('successfulPayment.ref_id')
+                    ->label('کد پیگیری')
+                    ->fontFamily('mono')
+                    ->copyable()
+                    ->placeholder('—')
+                    ->visible(fn (Order $record) => $record->paid_at !== null),
+                TextEntry::make('successfulPayment.card_pan')
+                    ->label('شمارهٔ کارت')
+                    ->fontFamily('mono')
+                    ->extraAttributes(['dir' => 'ltr'])
+                    ->placeholder('—')
+                    ->visible(fn (Order $record) => $record->paid_at !== null),
+                TextEntry::make('successfulPayment.driver')
+                    ->label('درگاه')
+                    ->state(fn (Order $record) => $record->successfulPayment?->driverLabel())
+                    ->placeholder('—')
+                    ->visible(fn (Order $record) => $record->paid_at !== null),
+                RepeatableEntry::make('payments')
+                    ->label('تلاش‌های پرداخت')
+                    ->placeholder('هنوز تلاشی برای پرداخت نشده است.')
+                    ->columnSpanFull()
+                    ->columns(['default' => 2, 'lg' => 5])
+                    ->schema([
+                        TextEntry::make('created_at')->label('شروع')->formatStateUsing(fn (?Carbon $state) => PersianDate::short($state)),
+                        TextEntry::make('status')->label('نتیجه')->badge(),
+                        TextEntry::make('amount')->label('مبلغ')->formatStateUsing(fn (int $state) => Toman::format($state)),
+                        TextEntry::make('driver')->label('درگاه')->state(fn (Payment $record) => $record->driverLabel()),
+                        TextEntry::make('failure_reason')->label('توضیح')->state(fn (Payment $record) => $record->failureLabel())->placeholder('—'),
                     ]),
             ]);
     }

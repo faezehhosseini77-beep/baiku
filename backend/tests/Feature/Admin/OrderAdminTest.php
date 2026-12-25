@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Enums\OrderPaymentState;
 use App\Enums\OrderStatus;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Filament\Resources\Orders\Pages\ListOrders;
 use App\Filament\Resources\Orders\Pages\ViewOrder;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\User;
@@ -36,9 +38,12 @@ class OrderAdminTest extends TestCase
         $this->variant->update(['price' => 1_500_000, 'stock_quantity' => 10]);
     }
 
-    private function order(array $attributes = [], int $quantity = 2): Order
+    /** A paid order (pending), unless $paid is false. */
+    private function order(array $attributes = [], int $quantity = 2, bool $paid = true): Order
     {
-        return Order::factory()->withLines([[$this->variant, $quantity]], shipping: 85_000)->create($attributes);
+        return Order::factory()->withLines([[$this->variant, $quantity]], shipping: 85_000)
+            ->when($paid, fn ($factory) => $factory->paid())
+            ->create($attributes);
     }
 
     private function moveTo(Order $order, OrderStatus ...$path): Order
@@ -162,7 +167,8 @@ class OrderAdminTest extends TestCase
             ->assertSee($order->items->first()->product_name)
             ->assertSee('۳٬۰۰۰٬۰۰۰ تومان')
             ->assertSee('مبلغ‌ها بدون مالیات است')
-            ->assertSee('پرداخت در محل یا هماهنگی تلفنی')
+            ->assertSee('پرداخت اینترنتی')
+            ->assertDontSee('پرداخت در محل')
             ->assertSee($order->province)
             ->assertSee($order->city);
     }
@@ -172,6 +178,7 @@ class OrderAdminTest extends TestCase
         $this->actingAs(User::factory()->staff()->create());
 
         $expected = [
+            'awaiting_payment' => ['status_cancelled'],
             'pending' => ['status_processing', 'status_cancelled'],
             'processing' => ['status_shipped', 'status_cancelled'],
             'shipped' => ['status_delivered'],
@@ -179,6 +186,7 @@ class OrderAdminTest extends TestCase
             'cancelled' => [],
         ];
         $paths = [
+            'awaiting_payment' => [],
             'pending' => [],
             'processing' => [OrderStatus::Processing],
             'shipped' => [OrderStatus::Processing, OrderStatus::Shipped],
@@ -188,7 +196,8 @@ class OrderAdminTest extends TestCase
         $all = ['status_processing', 'status_shipped', 'status_delivered', 'status_cancelled'];
 
         foreach ($paths as $name => $path) {
-            $order = $this->moveTo($this->order(), ...$path);
+            $order = $this->moveTo($this->order(paid: $name !== 'awaiting_payment'), ...$path);
+            $this->assertSame($name, $order->status->value);
             $page = Livewire::test(ViewOrder::class, ['record' => $order->order_number]);
             foreach ($all as $action) {
                 in_array($action, $expected[$name], true)
@@ -197,6 +206,28 @@ class OrderAdminTest extends TestCase
             }
             $page->assertActionVisible('print');
         }
+    }
+
+    public function test_staff_can_cancel_an_unpaid_order_but_never_mark_it_paid(): void
+    {
+        $this->actingAs(User::factory()->staff()->create());
+        $order = $this->order(quantity: 3, paid: false);
+
+        Livewire::test(ViewOrder::class, ['record' => $order->order_number])
+            ->assertSee('در انتظار پرداخت')
+            ->assertDontSee('ثبت پرداخت')
+            ->assertActionDoesNotExist('status_pending')
+            ->callAction('status_cancelled')
+            ->assertNotified('وضعیت سفارش «لغو شده» شد.');
+
+        $this->assertSame(OrderStatus::Cancelled, $order->fresh()->status);
+        $this->assertNull($order->fresh()->paid_at);
+        $this->assertSame(13, $this->variant->fresh()->stock_quantity, 'the reserved units are back');
+
+        // and the service itself refuses it, whatever a page sends
+        $unpaid = $this->order(paid: false);
+        $this->expectException(InvalidOrderTransition::class);
+        app(OrderStatusChanger::class)->change($unpaid, OrderStatus::Pending);
     }
 
     public function test_staff_moves_an_order_along_and_cancelling_returns_stock(): void
@@ -257,6 +288,7 @@ class OrderAdminTest extends TestCase
         $response = $this->get("/admin/orders/{$order->order_number}/print")->assertOk();
 
         $response->assertSee($order->order_number)
+            ->assertDontSee('ارسال نشود')
             ->assertSee('۲۸ آذر ۱۴۰۵، ساعت ۱۰:۰۰')
             ->assertSee($order->items->first()->product_name)
             ->assertDontSee('نام تازه در کاتالوگ')
@@ -310,5 +342,119 @@ class OrderAdminTest extends TestCase
         $this->assertFalse($owner->can('print', $order));
         $this->assertFalse($owner->can('viewAny', Order::class));
         $this->assertFalse($stranger->can('view', $order));
+    }
+
+    /** @return array<string, Order> one order per payment state */
+    private function ordersByPaymentState(): array
+    {
+        return [
+            'paid' => $this->moveTo($this->order(), OrderStatus::Processing),
+            'awaiting' => $this->order(paid: false),
+            'refund_due' => $this->moveTo($this->order(), OrderStatus::Cancelled),
+            'unpaid' => $this->moveTo($this->order(paid: false), OrderStatus::Cancelled),
+        ];
+    }
+
+    private function attempt(Order $order, array $attributes): Payment
+    {
+        return Payment::factory()->for($order)->create($attributes);
+    }
+
+    public function test_the_payment_filter_and_badge_agree_for_every_state(): void
+    {
+        $this->actingAs(User::factory()->staff()->create());
+        $orders = $this->ordersByPaymentState();
+        $this->assertSame(array_keys($orders), array_map(fn (OrderPaymentState $s) => $s->value, OrderPaymentState::cases()));
+
+        foreach ($orders as $state => $order) {
+            $this->assertSame($state, OrderPaymentState::of($order->fresh())->value);
+
+            Livewire::test(ListOrders::class)
+                ->filterTable('payment_state', $state)
+                ->assertCanSeeTableRecords([$order])
+                ->assertCanNotSeeTableRecords(array_values(array_diff_key($orders, [$state => true])))
+                ->assertTableColumnStateSet('payment_state', OrderPaymentState::from($state), $order);
+        }
+
+        // together with the status filter, and an unknown value filters nothing
+        Livewire::test(ListOrders::class)
+            ->filterTable('payment_state', 'refund_due')
+            ->filterTable('status', OrderStatus::Processing->value)
+            ->assertCanNotSeeTableRecords(array_values($orders));
+        $this->assertSame(4, OrderResource::applyPaymentFilter(Order::query(), ['value' => 'nonsense'])->count());
+        $this->assertSame(4, OrderResource::applyPaymentFilter(Order::query(), [])->count());
+    }
+
+    public function test_the_detail_shows_the_verified_payment_and_every_attempt(): void
+    {
+        $this->actingAs(User::factory()->staff()->create());
+        $order = $this->order();
+        $this->attempt($order, ['status' => 'failed', 'driver' => 'sandbox', 'failure_reason' => 'declined', 'ref_id' => 'NOT-THIS']);
+        $this->attempt($order, ['status' => 'succeeded', 'driver' => 'sandbox', 'ref_id' => 'REF-778899', 'card_pan' => '6037-99**-****-1234', 'verified_at' => now()]);
+        $order->forceFill(['paid_at' => Carbon::parse('2026-12-19 10:05:00', 'Asia/Tehran')])->saveQuietly();
+
+        $page = $this->get("/admin/orders/{$order->order_number}")->assertOk()
+            ->assertSee('پرداخت‌شده')
+            ->assertSee('۲۸ آذر ۱۴۰۵، ساعت ۱۰:۰۵')
+            ->assertSee('REF-778899')
+            ->assertSee('6037-99**-****-1234')
+            ->assertSee('بانک آزمایشی (بدون پول واقعی)')
+            ->assertSee('بانک پرداخت را رد کرد')
+            ->assertDontSee('NOT-THIS')
+            ->assertDontSee('مهلت پرداخت')
+            ->assertDontSee('بازگشت وجه خودکار نیست');
+        foreach ($order->payments as $payment) {
+            $page->assertDontSee($payment->token)->assertDontSee($payment->authority);
+        }
+    }
+
+    public function test_the_detail_of_an_unpaid_order_shows_the_deadline_and_no_payment_fields(): void
+    {
+        $this->actingAs(User::factory()->staff()->create());
+
+        $this->get('/admin/orders/'.$this->order(paid: false)->order_number)->assertOk()
+            ->assertSee('مهلت پرداخت')
+            ->assertSee('هنوز تلاشی برای پرداخت نشده است')
+            ->assertDontSee('کد پیگیری')
+            ->assertDontSee('زمان پرداخت');
+    }
+
+    public function test_staff_are_told_to_refund_a_paid_order_they_cancel(): void
+    {
+        $this->actingAs(User::factory()->staff()->create());
+        $paid = $this->order();
+
+        Livewire::test(ViewOrder::class, ['record' => $paid->order_number])
+            ->mountAction('status_cancelled')
+            ->assertMountedActionModalSee('بازگشت وجه خودکار نیست');
+        Livewire::test(ViewOrder::class, ['record' => $this->order(paid: false)->order_number])
+            ->mountAction('status_cancelled')
+            ->assertMountedActionModalSee('برگشت‌پذیر نیست')
+            ->assertMountedActionModalDontSee('بازگشت وجه');
+
+        $this->moveTo($paid, OrderStatus::Cancelled);
+        $this->get("/admin/orders/{$paid->order_number}")->assertSee('بازگشت وجه خودکار نیست');
+    }
+
+    public function test_the_print_page_says_whether_the_order_is_paid(): void
+    {
+        $this->actingAs(User::factory()->staff()->create());
+        $orders = $this->ordersByPaymentState();
+        $this->attempt($orders['paid'], ['status' => 'succeeded', 'ref_id' => 'REF-PRINT', 'card_pan' => '6037-99**-****-1234']);
+        $print = fn (string $state) => $this->get("/admin/orders/{$orders[$state]->order_number}/print")->assertOk()->assertSee(OrderPaymentState::from($state)->getLabel());
+
+        $print('paid')->assertSee('REF-PRINT')->assertSee('زمان پرداخت')->assertDontSee('ارسال نشود')->assertDontSee('6037-99');
+        $print('awaiting')->assertSee('هنوز پرداخت نشده است؛ آماده یا ارسال نشود')->assertDontSee('کد پیگیری');
+        $print('refund_due')->assertSee('لغو شده است؛ ارسال نشود');
+        $print('unpaid')->assertSee('لغو شده است؛ ارسال نشود')->assertDontSee('زمان پرداخت');
+    }
+
+    public function test_every_failure_reason_the_code_writes_has_a_persian_text(): void
+    {
+        foreach (['start_failed', 'declined', 'not_paid', 'cancelled', 'payment_expired', 'order_not_payable', 'mismatch', 'amount_mismatch', 'reference_mismatch', 'unknown_authority'] as $reason) {
+            $this->assertMatchesRegularExpression('/\p{Arabic}/u', (string) (new Payment)->forceFill(['failure_reason' => $reason])->failureLabel(), $reason);
+        }
+        $this->assertSame('GW-51', (new Payment)->forceFill(['failure_reason' => 'GW-51'])->failureLabel());
+        $this->assertNull((new Payment)->failureLabel());
     }
 }

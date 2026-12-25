@@ -12,7 +12,7 @@ use Filament\Resources\Pages\ViewRecord;
 
 /**
  * One button per status an order may move to. A button is shown only for an allowed
- * transition (OrderStatus::next) and only to someone OrderPolicy::changeStatus allows; Filament
+ * transition (OrderStatus::staffCanMoveTo) and only to someone OrderPolicy::changeStatus allows; Filament
  * refuses to run a hidden action, and OrderStatusChanger checks the transition again under a
  * row lock, so a stale page (someone else already moved the order) gets an error, not a change.
  */
@@ -31,11 +31,12 @@ final class OrderStatusActions
         return Action::make('status_'.$status->value)
             ->label($status->actionLabel())
             ->color($cancel ? 'danger' : 'success')
-            ->visible(fn (Order $record) => $record->status->canMoveTo($status) && (auth()->user()?->can('changeStatus', $record) ?? false))
+            ->visible(fn (Order $record) => $record->status->staffCanMoveTo($status) && (auth()->user()?->can('changeStatus', $record) ?? false))
             ->requiresConfirmation()
             ->modalHeading(fn (Order $record) => $status->actionLabel().' — '.$record->order_number)
-            ->modalDescription($cancel
+            ->modalDescription(fn (Order $record) => $cancel
                 ? 'سفارش لغو می‌شود و موجودی همهٔ اقلامش برمی‌گردد. این کار برگشت‌پذیر نیست.'
+                    .($record->paid_at !== null ? ' این سفارش پرداخت شده است: بازگشت وجه خودکار نیست و باید از پنل درگاه انجام شود.' : '')
                 : 'وضعیت سفارش به «'.$status->label().'» تغییر می‌کند.')
             ->modalSubmitActionLabel($status->actionLabel())
             ->modalCancelActionLabel('انصراف') // not «لغو», right next to «لغو سفارش»

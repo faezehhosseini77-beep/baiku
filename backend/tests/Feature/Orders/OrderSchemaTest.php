@@ -27,13 +27,18 @@ class OrderSchemaTest extends TestCase
 
     private const OUT_OF_RANGE = 1264;
 
+    private const NOT_NULL = 1048;
+
     public function test_order_tables_and_columns_exist(): void
     {
         $this->assertTrue(Schema::hasColumns('orders', [
             'id', 'order_number', 'user_id', 'status', 'payment_method',
             'subtotal', 'shipping_total', 'discount_total', 'grand_total',
             'recipient_name', 'recipient_phone', 'province', 'city', 'postal_code', 'address_line', 'customer_note',
-            'idempotency_key', 'placed_at', 'created_at', 'updated_at',
+            'idempotency_key', 'placed_at', 'payment_expires_at', 'paid_at', 'created_at', 'updated_at',
+        ]));
+        $this->assertTrue(Schema::hasColumns('payments', [
+            'id', 'order_id', 'token', 'status', 'driver', 'amount', 'authority', 'ref_id', 'card_pan', 'failure_reason', 'verified_at', 'created_at', 'updated_at',
         ]));
         $this->assertTrue(Schema::hasColumns('order_items', [
             'id', 'order_id', 'variant_id', 'product_name', 'variant_label', 'sku', 'specs_snapshot', 'unit_price', 'quantity', 'line_total',
@@ -47,6 +52,7 @@ class OrderSchemaTest extends TestCase
         foreach (['status', 'payment_method'] as $column) {
             $this->assertSame('varchar', Schema::getColumnType('orders', $column), $column);
         }
+        $this->assertSame('varchar', Schema::getColumnType('payments', 'status'));
     }
 
     public function test_order_numbers_are_unique(): void
@@ -137,6 +143,83 @@ class OrderSchemaTest extends TestCase
         $this->assertCount(1, $order->items);
     }
 
+    public function test_a_gateway_authority_is_one_attempt_per_driver(): void
+    {
+        $order = Order::factory()->create();
+        DB::table('payments')->insert($this->paymentRow($order, ['authority' => 'A1']));
+
+        $this->assertQueryFails(self::DUPLICATE_ENTRY, fn () => DB::table('payments')->insert($this->paymentRow($order, ['authority' => 'A1'])));
+
+        // Another driver may use the same id, and attempts not started yet have none.
+        DB::table('payments')->insert($this->paymentRow($order, ['authority' => 'A1', 'driver' => 'sandbox']));
+        DB::table('payments')->insert($this->paymentRow($order, ['authority' => null]));
+        DB::table('payments')->insert($this->paymentRow($order, ['authority' => null]));
+        $this->assertSame(4, DB::table('payments')->count());
+    }
+
+    public function test_a_payment_amount_must_be_positive(): void
+    {
+        $order = Order::factory()->create();
+
+        $this->assertQueryFails(self::CHECK_VIOLATION, fn () => DB::table('payments')->insert($this->paymentRow($order, ['amount' => 0])));
+        $this->assertQueryFails(self::OUT_OF_RANGE, fn () => DB::table('payments')->insert($this->paymentRow($order, ['amount' => -1000])));
+    }
+
+    public function test_an_order_has_at_most_one_successful_payment(): void
+    {
+        $order = Order::factory()->create();
+        $other = Order::factory()->create();
+        DB::table('payments')->insert($this->paymentRow($order, ['status' => 'failed']));
+        DB::table('payments')->insert($this->paymentRow($order, ['status' => 'failed']));
+        DB::table('payments')->insert($this->paymentRow($order, ['status' => 'succeeded']));
+        DB::table('payments')->insert($this->paymentRow($other, ['status' => 'succeeded']));
+
+        $this->assertQueryFails(self::DUPLICATE_ENTRY, fn () => DB::table('payments')->insert($this->paymentRow($order, ['status' => 'succeeded'])));
+
+        // Nor can a second attempt be turned into a success afterwards.
+        $failed = DB::table('payments')->where('order_id', $order->id)->where('status', 'failed')->value('id');
+        $this->assertQueryFails(self::DUPLICATE_ENTRY, fn () => DB::table('payments')->where('id', $failed)->update(['status' => 'succeeded']));
+    }
+
+    public function test_a_payment_token_is_required_and_unique(): void
+    {
+        $order = Order::factory()->create();
+        DB::table('payments')->insert($this->paymentRow($order, ['token' => str_repeat('k', 40)]));
+
+        $this->assertQueryFails(self::DUPLICATE_ENTRY, fn () => DB::table('payments')->insert($this->paymentRow($order, ['token' => str_repeat('k', 40)])));
+        $this->assertQueryFails(self::NOT_NULL, fn () => DB::table('payments')->insert($this->paymentRow($order, ['token' => null])));
+    }
+
+    public function test_an_order_with_payments_cannot_be_deleted(): void
+    {
+        $order = Order::factory()->create();
+        DB::table('payments')->insert($this->paymentRow($order));
+
+        $this->assertQueryFails(self::ROW_IS_REFERENCED, fn () => DB::table('orders')->where('id', $order->id)->delete());
+    }
+
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function paymentRow(Order $order, array $overrides = []): array
+    {
+        static $n = 0;
+        $n++;
+
+        return [
+            'order_id' => $order->id,
+            'status' => 'pending',
+            'driver' => 'fake',
+            'amount' => 1000,
+            'authority' => 'AUTH-'.$n,
+            'token' => str_pad((string) $n, 40, 't'),
+            'created_at' => now(),
+            'updated_at' => now(),
+            ...$overrides,
+        ];
+    }
+
     public function test_setting_keys_are_unique(): void
     {
         DB::table('settings')->insert(['key' => 'shipping_fee', 'value' => '0']);
@@ -155,8 +238,8 @@ class OrderSchemaTest extends TestCase
         return [
             'order_number' => 'BK-ROW'.str_pad((string) $n, 6, '0', STR_PAD_LEFT),
             'user_id' => null,
-            'status' => 'pending',
-            'payment_method' => 'cash_on_delivery',
+            'status' => 'awaiting_payment',
+            'payment_method' => 'online',
             'subtotal' => 1000,
             'shipping_total' => 0,
             'discount_total' => 0,

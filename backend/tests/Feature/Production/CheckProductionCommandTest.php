@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Production;
 
+use App\Services\Payments\FakePaymentGateway;
 use App\Services\Sms\FakeSmsSender;
 use App\Support\Media\MediaDisks;
 use Closure;
@@ -45,6 +46,10 @@ class CheckProductionCommandTest extends TestCase
             // Stands in for the real SMS provider, which is not chosen yet (D2).
             'sms.drivers.provider-stub' => FakeSmsSender::class,
             'sms.driver' => 'provider-stub',
+            // Stands in for the real payment gateway, chosen after Enamad (stage 10, decision 7).
+            'payment.drivers.gateway-stub' => FakePaymentGateway::class,
+            'payment.driver' => 'gateway-stub',
+            'payment.hold_minutes' => 15,
         ]);
     }
 
@@ -92,6 +97,11 @@ class CheckProductionCommandTest extends TestCase
             'sms fake driver' => [fn () => config(['sms.driver' => 'fake']), 'فقط برای توسعه و تست'],
             'sms driver empty' => [fn () => config(['sms.driver' => '']), 'سرویس پیامک واقعی را تنظیم کنید'],
             'sms driver unknown' => [fn () => config(['sms.driver' => 'carrier-pigeon']), 'carrier-pigeon'],
+            'payment sandbox driver' => [fn () => config(['payment.driver' => 'sandbox']), 'درگاه پرداخت (PAYMENT_DRIVER)'],
+            'payment fake driver' => [fn () => config(['payment.driver' => 'fake']), 'پول واقعی نمی‌گیرد'],
+            'payment driver empty' => [fn () => config(['payment.driver' => '']), 'درگاه پرداخت واقعی را تنظیم کنید'],
+            'payment driver unknown' => [fn () => config(['payment.driver' => 'barter']), 'barter'],
+            'payment hold too short' => [fn () => config(['payment.hold_minutes' => 4]), 'کمتر از ۵ دقیقه'],
             'missing upload folder' => [fn (self $t) => config(['filesystems.disks.'.MediaDisks::PUBLIC.'.root' => $t->dir.'/missing']), MediaDisks::PUBLIC],
         ];
     }

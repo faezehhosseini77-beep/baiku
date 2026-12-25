@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\Payments\PaymentGateway;
 use App\Services\Sms\SmsSender;
 use App\Support\Media\MediaDisks;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -31,6 +32,18 @@ class AppServiceProvider extends ServiceProvider
             }
 
             return $app->make($class, ['channel' => (string) config('sms.log_channel')]);
+        });
+
+        // Stage 10-1: one payment gateway per application, chosen by PAYMENT_DRIVER (config/payment.php).
+        $this->app->singleton(PaymentGateway::class, function ($app): PaymentGateway {
+            $driver = (string) config('payment.driver');
+            $class = config("payment.drivers.{$driver}");
+
+            if (! is_string($class) || ! is_subclass_of($class, PaymentGateway::class)) {
+                throw new InvalidArgumentException("Unknown payment driver [{$driver}]: see config/payment.php.");
+            }
+
+            return $app->make($class);
         });
     }
 
@@ -82,6 +95,15 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('otp-send', fn (Request $request) => Limit::perHour(
             max(1, (int) config('otp.send_per_ip_hourly')),
         )->by('otp-send:'.$request->ip())->response(self::tooManyOtpRequests(...)));
+
+        // Online payment (stage 10-3): starting an attempt per user, the bank's callback per IP.
+        RateLimiter::for('payment-start', fn (Request $request) => Limit::perMinute(
+            max(1, (int) config('payment.start_per_minute')),
+        )->by('payment-start:'.$request->user()?->getAuthIdentifier()));
+
+        RateLimiter::for('payment-callback', fn (Request $request) => Limit::perMinute(
+            max(1, (int) config('payment.callback_per_minute')),
+        )->by('payment-callback:'.$request->ip()));
 
         RateLimiter::for('otp-verify', fn (Request $request) => Limit::perMinute(
             max(1, (int) config('otp.verify_per_ip_minute')),

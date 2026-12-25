@@ -31,6 +31,7 @@ class PlaceOrderTest extends TestCase
 
     public function test_an_order_is_placed_with_server_prices_a_snapshot_and_stock_taken(): void
     {
+        $this->freezeTime();
         Setting::put(Setting::SHIPPING_FEE, '85000');
         $tire = $this->tireVariant(['price' => 1_750_000, 'stock_quantity' => 5, 'label' => '90/90-17']);
         $oil = $this->oilVariant(['price' => 690_000, 'stock_quantity' => 3]);
@@ -43,9 +44,9 @@ class PlaceOrderTest extends TestCase
         ]);
 
         $response->assertCreated()
-            ->assertJsonPath('data.status', 'pending')
-            ->assertJsonPath('data.status_label', 'در انتظار تأیید')
-            ->assertJsonPath('data.payment_method', 'cash_on_delivery')
+            ->assertJsonPath('data.status', 'awaiting_payment')
+            ->assertJsonPath('data.status_label', 'در انتظار پرداخت')
+            ->assertJsonPath('data.payment_method', 'online')
             ->assertJsonPath('data.subtotal', 2 * 1_750_000 + 690_000)
             ->assertJsonPath('data.shipping_total', 85_000)
             ->assertJsonPath('data.grand_total', $total)
@@ -65,11 +66,24 @@ class PlaceOrderTest extends TestCase
         $this->assertArrayNotHasKey('variant_id', $response->json('data.items.0'));
 
         $order = Order::query()->sole();
-        $this->assertSame([$this->user->id, $key, OrderStatus::Pending], [$order->user_id, $order->idempotency_key, $order->status]);
-        $this->assertSame(3, $tire->fresh()->stock_quantity);
+        $this->assertSame([$this->user->id, $key, OrderStatus::AwaitingPayment], [$order->user_id, $order->idempotency_key, $order->status]);
+        $this->assertNull($order->paid_at);
+        $this->assertSame(now()->addMinutes(15)->timestamp, $order->payment_expires_at->timestamp, 'held for PAYMENT_HOLD_MINUTES');
+        $this->assertSame(3, $tire->fresh()->stock_quantity, 'the stock is reserved at once');
         $this->assertSame(2, $oil->fresh()->stock_quantity);
         $this->assertSame(2, $tire->product->fresh()->sales_count);
         $this->assertSame(1, $oil->product->fresh()->sales_count);
+    }
+
+    public function test_the_payment_hold_follows_the_config(): void
+    {
+        $this->freezeTime();
+        config(['payment.hold_minutes' => 30]);
+        $variant = $this->tireVariant(['price' => 1000]);
+
+        $this->placeOrder([[$variant->id, 1]], 1000)->assertCreated();
+
+        $this->assertSame(now()->addMinutes(30)->timestamp, Order::query()->sole()->payment_expires_at->timestamp);
     }
 
     public function test_the_same_idempotency_key_returns_the_same_order_once(): void
@@ -233,6 +247,8 @@ class PlaceOrderTest extends TestCase
             'no total' => [array_diff_key($good, ['expected_total' => 1]), [], 'expected_total'],
             'negative total' => [[...$good, 'expected_total' => -1], [], 'expected_total'],
             'unknown payment' => [[...$good, 'payment_method' => 'card'], [], 'payment_method'],
+            'cash on delivery is gone' => [[...$good, 'payment_method' => 'cash_on_delivery'], [], 'payment_method'],
+            'no payment method' => [[...$good, 'payment_method' => null], [], 'payment_method'],
             'short name' => [[...$good, 'recipient_name' => 'ab'], [], 'recipient_name'],
             'bad phone' => [[...$good, 'recipient_phone' => '0912345'], [], 'recipient_phone'],
             'landline' => [[...$good, 'recipient_phone' => '02112345678'], [], 'recipient_phone'],
@@ -304,7 +320,7 @@ class PlaceOrderTest extends TestCase
         return [
             'items' => array_map(fn (array $line) => ['variant_id' => $line[0], 'quantity' => $line[1]], $lines),
             'expected_total' => $expectedTotal,
-            'payment_method' => 'cash_on_delivery',
+            'payment_method' => 'online',
             'recipient_name' => 'سارا محمدی',
             'recipient_phone' => '09123456789',
             'province' => 'تهران',

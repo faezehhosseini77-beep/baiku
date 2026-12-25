@@ -162,7 +162,7 @@ const footer = `
     <ul class="mt-10 pt-6 border-t border-bk-line grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-bk-muted">
       <li class="flex items-center gap-x-2"><span class="w-1.5 h-1.5 bg-bk-red" aria-hidden="true"></span>ارسال به سراسر کشور</li>
       <li class="flex items-center gap-x-2"><span class="w-1.5 h-1.5 bg-bk-red" aria-hidden="true"></span>پشتیبانی در انتخاب محصول</li>
-      <li class="flex items-center gap-x-2"><span class="w-1.5 h-1.5 bg-bk-red" aria-hidden="true"></span>پرداخت امن (در نسخه‌ی نهایی)</li>
+      <li class="flex items-center gap-x-2"><span class="w-1.5 h-1.5 bg-bk-red" aria-hidden="true"></span>پرداخت اینترنتی</li>
     </ul>
     <p class="mt-6 text-xs text-bk-muted">© BAIKU - نسخه‌ی نمایشی. تمام محصولات و قیمت‌ها نمونه هستند.</p>
   </div>`;

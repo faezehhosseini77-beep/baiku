@@ -16,6 +16,9 @@ use Illuminate\Support\Facades\DB;
  * quantity to its variant, archived or not, and takes it back out of the product's
  * sales_count, which checkout raised. Variants are locked in ascending id order, the
  * same order checkout uses, so the two never deadlock.
+ *
+ * change() is for staff and the expiry task: it never marks an order paid. Only markPaid(),
+ * called by the payment service after a verified payment, moves awaiting_payment to pending.
  */
 class OrderStatusChanger
 {
@@ -28,7 +31,7 @@ class OrderStatusChanger
             /** @var Order $locked */
             $locked = Order::query()->whereKey($order->getKey())->lockForUpdate()->firstOrFail();
 
-            if (! $locked->status->canMoveTo($to)) {
+            if (! $locked->status->staffCanMoveTo($to)) {
                 throw new InvalidOrderTransition($locked->status, $to);
             }
 
@@ -38,6 +41,35 @@ class OrderStatusChanger
 
             Order::allowingStatusChange(function () use ($locked, $to) {
                 $locked->status = $to;
+                $locked->save();
+            });
+
+            $order->setRawAttributes($locked->getAttributes(), true);
+
+            return $order;
+        });
+    }
+
+    /**
+     * Marks an unpaid order paid (awaiting_payment → pending) and sets paid_at. The caller
+     * has verified the payment with the gateway; this only refuses an order that is not
+     * awaiting payment any more (already paid, cancelled or expired), under the row lock.
+     *
+     * @throws InvalidOrderTransition
+     */
+    public function markPaid(Order $order): Order
+    {
+        return DB::transaction(function () use ($order) {
+            /** @var Order $locked */
+            $locked = Order::query()->whereKey($order->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->status !== OrderStatus::AwaitingPayment) {
+                throw new InvalidOrderTransition($locked->status, OrderStatus::Pending);
+            }
+
+            Order::allowingStatusChange(function () use ($locked) {
+                $locked->status = OrderStatus::Pending;
+                $locked->paid_at = now();
                 $locked->save();
             });
 

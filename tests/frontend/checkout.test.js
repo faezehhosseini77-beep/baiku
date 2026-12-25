@@ -51,8 +51,8 @@ const apiOrder = {
   order_number: "BK-7K3M9QX2TA",
   status: "pending",
   status_label: "در انتظار تأیید",
-  payment_method: "cash_on_delivery",
-  payment_method_label: "پرداخت در محل یا هماهنگی تلفنی",
+  payment_method: "online",
+  payment_method_label: "پرداخت اینترنتی",
   grand_total: 3_585_000,
   items_count: 1,
   placed_at: "2026-12-19T10:00:00+03:30",
@@ -184,7 +184,7 @@ test("the order sends the buyable lines with the accepted quantities and the tot
     { variant_id: 7, quantity: 3 },
   ]);
   assert.equal(body.expected_total, 9_000_000);
-  assert.equal(body.payment_method, "cash_on_delivery");
+  assert.equal(body.payment_method, "online");
   assert.equal(body.recipient_phone, "09123456789");
   assert.equal("price" in body.items[0] || "unit_price" in body.items[0], false, "no price from the browser");
 });

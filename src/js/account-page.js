@@ -13,6 +13,7 @@ import { createShopApi } from "./shop-api.js";
 import { accountError, formatOrderDate, orderDetailView, orderFromSearch, statusTone } from "./account-state.js";
 import { escapeHtml, formatPrice } from "./utils.js";
 import { formatMobile } from "./auth-state.js";
+import { mountPayBox, payBoxHtml } from "./payment.js";
 
 const shop = createShopApi(session);
 
@@ -37,11 +38,14 @@ let orders = []; // سفارش‌های بارگذاری‌شده
 let page = 0;
 let lastPage = 1;
 let listLoaded = false;
+let payBox = null; // شمارنده‌ی مهلت پرداخت سفارش باز
 let seq = 0; // هر بار ورود/خروج، پاسخ‌های قبلی کهنه می‌شوند
 
 /* ---------- ورود و خروج ---------- */
 function showFor(nextUser) {
   user = nextUser;
+  payBox?.stop();
+  payBox = null;
   seq += 1;
   orders = [];
   page = 0;
@@ -79,6 +83,8 @@ function route() {
   if (!user) return;
   if (!orderFromSearch(location.search)) document.title = "حساب کاربری | BAIKU | バイク";
   const number = orderFromSearch(location.search);
+  payBox?.stop();
+  payBox = null;
   ordersView.classList.toggle("hidden", Boolean(number));
   orderView.classList.toggle("hidden", !number);
   if (number) loadOrder(number);
@@ -116,7 +122,7 @@ function renderList() {
           <div class="flex items-center gap-x-4">
             ${badge(order)}
             <span class="font-bold text-sm">${money(order.grandTotal)}</span>
-            <span class="text-xs text-bk-muted group-hover:text-bk-fg">جزئیات ←</span>
+            <span class="text-xs text-bk-muted group-hover:text-bk-fg">${order.canPay ? "پرداخت ←" : "جزئیات ←"}</span>
           </div>
         </a>
       </li>`
@@ -190,6 +196,8 @@ function renderOrder(view, order) {
         ${badge(order)}
       </div>
 
+      ${view.canPay ? `<div id="order-pay" class="border border-bk-red p-4 mt-5"><p class="font-bold mb-1">این سفارش هنوز پرداخت نشده است</p>${payBoxHtml()}</div>` : ""}
+
       <h3 class="font-bold text-sm mt-5 mb-2">کالاها</h3>
       <ul>
         ${view.rows
@@ -229,8 +237,21 @@ function renderOrder(view, order) {
         <div class="border border-bk-line p-4 text-sm leading-7">
           <h3 class="font-bold mb-2">پرداخت</h3>
           <p>${escapeHtml(view.payment)}</p>
+          ${view.paidAt ? `<p>پرداخت‌شده در ${escapeHtml(view.paidAt)}</p>` : ""}
+          ${view.refId ? `<p>کد پیگیری: <span class="ltr-text">${escapeHtml(view.refId)}</span></p>` : ""}
           ${view.note ? `<h3 class="font-bold mt-3 mb-1">توضیحات شما</h3><p class="whitespace-pre-line break-words">${escapeHtml(view.note)}</p>` : ""}
         </div>
       </div>
     </div>`;
+
+  const payRoot = document.getElementById("order-pay");
+  if (payRoot) payBox = mountPayBox(payRoot, { shop, order, onChange: () => refreshOrder(view.number) });
+}
+
+// وضعیت سفارش در سرور عوض شد (مهلت تمام شد یا جای دیگری پرداخت شد): جزئیات و فهرست دوباره خوانده می‌شوند
+function refreshOrder(number) {
+  orders = [];
+  page = 0;
+  listLoaded = false;
+  if (orderFromSearch(location.search) === number) loadOrder(number);
 }

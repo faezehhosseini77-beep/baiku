@@ -6,11 +6,16 @@ use Filament\Support\Contracts\HasColor;
 use Filament\Support\Contracts\HasLabel;
 
 /**
- * Order statuses of the demo (architecture B-4-4). Only OrderStatusChanger moves an order
- * between them, and only along canMoveTo(); pending_payment and paid come with the gateway (stage 10).
+ * Order statuses (architecture B-4-4, stage 10). Only OrderStatusChanger moves an order
+ * between them, and only along canMoveTo().
+ *
+ * Every order starts as awaiting_payment with its stock already reserved. A verified payment
+ * moves it to pending (paid, waiting for the shop) through OrderStatusChanger::markPaid(),
+ * never through a staff button: staff may only cancel an unpaid order (staffCanMoveTo()).
  */
 enum OrderStatus: string implements HasColor, HasLabel
 {
+    case AwaitingPayment = 'awaiting_payment';
     case Pending = 'pending';
     case Processing = 'processing';
     case Shipped = 'shipped';
@@ -20,6 +25,7 @@ enum OrderStatus: string implements HasColor, HasLabel
     public function label(): string
     {
         return match ($this) {
+            self::AwaitingPayment => 'در انتظار پرداخت',
             self::Pending => 'در انتظار تأیید',
             self::Processing => 'در حال آماده‌سازی',
             self::Shipped => 'ارسال شده',
@@ -37,6 +43,7 @@ enum OrderStatus: string implements HasColor, HasLabel
     public function getColor(): string
     {
         return match ($this) {
+            self::AwaitingPayment => 'violet',
             self::Pending => 'warning',
             self::Processing => 'info',
             self::Shipped => 'gray',
@@ -49,7 +56,8 @@ enum OrderStatus: string implements HasColor, HasLabel
     public function actionLabel(): string
     {
         return match ($this) {
-            self::Pending => 'بازگشت به انتظار',
+            self::AwaitingPayment => 'بازگشت به انتظار پرداخت',
+            self::Pending => 'ثبت پرداخت',
             self::Processing => 'شروع آماده‌سازی',
             self::Shipped => 'ثبت ارسال',
             self::Delivered => 'ثبت تحویل',
@@ -65,6 +73,7 @@ enum OrderStatus: string implements HasColor, HasLabel
     public function next(): array
     {
         return match ($this) {
+            self::AwaitingPayment => [self::Pending, self::Cancelled],
             self::Pending => [self::Processing, self::Cancelled],
             self::Processing => [self::Shipped, self::Cancelled],
             self::Shipped => [self::Delivered],
@@ -75,6 +84,15 @@ enum OrderStatus: string implements HasColor, HasLabel
     public function canMoveTo(self $status): bool
     {
         return in_array($status, $this->next(), true);
+    }
+
+    /**
+     * The transitions a staff member may make by hand. Payment is never one of them: an
+     * unpaid order can only be cancelled.
+     */
+    public function staffCanMoveTo(self $status): bool
+    {
+        return $this->canMoveTo($status) && ! ($this === self::AwaitingPayment && $status === self::Pending);
     }
 
     public function isFinal(): bool

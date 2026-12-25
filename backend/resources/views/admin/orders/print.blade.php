@@ -1,6 +1,8 @@
 @php
+    use App\Enums\OrderPaymentState;
     use App\Support\Formatting\PersianDate;
     use App\Support\Formatting\Toman;
+    $payment = OrderPaymentState::of($order);
 @endphp
 <!doctype html>
 <html lang="fa" dir="rtl">
@@ -28,6 +30,7 @@
         .totals { width: 320px; margin-right: auto; }
         .totals td:first-child { color: #555; }
         .totals tr.grand td { font-weight: bold; font-size: 14px; }
+        .alert { border: 2px solid #111; padding: 8px 12px; margin-bottom: 16px; font-weight: bold; }
         .actions { text-align: left; margin-bottom: 16px; }
         .actions button { font: inherit; padding: 6px 18px; cursor: pointer; }
         @media print { .actions { display: none; } body { padding: 0; } }
@@ -45,6 +48,12 @@
         <div><strong>وضعیت:</strong> {{ $order->status->label() }}</div>
     </header>
 
+    @if ($payment === OrderPaymentState::Awaiting)
+        <div class="alert">این سفارش هنوز پرداخت نشده است؛ آماده یا ارسال نشود.</div>
+    @elseif ($order->status === \App\Enums\OrderStatus::Cancelled)
+        <div class="alert">این سفارش لغو شده است؛ ارسال نشود.</div>
+    @endif
+
     <div class="grid">
         <div class="box">
             <h2>گیرنده</h2>
@@ -55,7 +64,14 @@
         </div>
         <div class="box">
             <h2>پرداخت</h2>
-            <div>{{ $order->payment_method->label() }}</div>
+            <div>{{ $order->payment_method->label() }} — <strong>{{ $payment->getLabel() }}</strong></div>
+            @if ($order->paid_at)
+                <div>زمان پرداخت: {{ PersianDate::long($order->paid_at) }}</div>
+                @if ($order->successfulPayment)
+                    <div>کد پیگیری: <span class="ltr">{{ $order->successfulPayment->ref_id ?? '—' }}</span></div>
+                    <div>درگاه: {{ $order->successfulPayment->driverLabel() }}</div>
+                @endif
+            @endif
             @if ($order->customer_note)
                 <h2 style="margin-top:8px">توضیحات مشتری</h2>
                 <div style="white-space: pre-line">{{ $order->customer_note }}</div>

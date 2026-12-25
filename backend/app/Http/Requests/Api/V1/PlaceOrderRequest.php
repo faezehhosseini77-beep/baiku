@@ -11,7 +11,8 @@ use Illuminate\Validation\Rule;
  *
  * Header: Idempotency-Key (16-64 letters, digits, "-" or "_"; the site sends a UUID).
  * Body: items (as in the cart quote), expected_total (the grand total the customer
- * confirmed), payment_method and the delivery address. Prices are never read from here.
+ * confirmed), payment_method (only "online": there is no payment on delivery) and the
+ * delivery address. Prices are never read from here.
  * Persian or Arabic digits in the phone and postal code are accepted.
  */
 class PlaceOrderRequest extends FormRequest

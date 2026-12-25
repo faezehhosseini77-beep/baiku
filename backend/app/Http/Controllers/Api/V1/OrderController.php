@@ -72,7 +72,7 @@ class OrderController extends Controller
      */
     public function show(OrderShowRequest $request, string $orderNumber): OrderResource
     {
-        $order = $request->user()->orders()->where('order_number', $orderNumber)->withCount('items')->with('items')->first();
+        $order = $request->user()->orders()->where('order_number', $orderNumber)->withCount('items')->with(['items', 'latestPayment'])->first();
 
         abort_if($order === null, 404, 'Order not found.');
         Gate::authorize('view', $order);

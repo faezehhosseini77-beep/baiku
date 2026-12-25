@@ -1,350 +1,476 @@
-# راهنمای انتشار BAIKU (Laravel + فروشگاه)
+# راهنمای انتشار BAIKU روی baikucyclet.com
 
-این راهنما مستقل از هاست نوشته شده است. انتخاب هاست، دامنه، روش پرداخت (D7) و
-پیامک (D2) در مرحله‌ی ۸-۶ انجام می‌شود و هر جا در زیر `shop.example.ir` آمده باید
-با دامنه‌ی واقعی عوض شود.
+این راهنما برای همین سرور نوشته شده است: Ubuntu 24.04، Nginx 1.24، PHP 8.4-FPM، MySQL 8.0،
+Node.js 22 و گواهی Let's Encrypt (Certbot). کد در `/var/www/baiku` است.
+
+| چه چیزی | آدرس |
+|---|---|
+| فروشگاه | `https://baikucyclet.com` |
+| **ورود به پنل مدیریت** | **`https://baikucyclet.com/admin/login`** |
+| سلامت سایت | `https://baikucyclet.com/api/v1/health` |
+
+- برای آوردن مرحله‌ی ۱۰ روی سرور (بار اول با این چیدمان): **بخش ۲**، از اول تا آخر.
+- برای به‌روزرسانی‌های بعدی: بخش ۵.
 
 ## ۱. شکل کلی
 
-- یک دامنه، یک origin: فروشگاه، API، پنل مدیریت و تصاویر همه زیر `https://shop.example.ir`.
-  ورود مشتری (Sanctum با کوکی) و پنل از همین برمی‌آیند؛ CORS لازم نیست.
-- ریشه‌ی وب‌سرور (document root) فقط `backend/public` است، هرگز ریشه‌ی مخزن یا `backend`.
-- صفحه‌های فروشگاه را Laravel با فهرست سفید سرو می‌کند (`config/site.php`):
-  `/`، `/index.html`، `/tires.html` و ... ، `/account.html`، و `/product/{slug}`.
-  وب‌سرور فقط فایل‌های ایستا را مستقیم می‌دهد:
+- همه‌چیز روی یک دامنه است: فروشگاه، API، پنل و تصاویر. ریشه‌ی Nginx فقط
+  **`/var/www/baiku/backend/public`** است، نه `dist`، نه `backend` و نه ریشه‌ی مخزن.
+- صفحه‌های فروشگاه را Laravel از خروجی `npm run build:site` سرو می‌کند (`backend/config/site.php`).
 
 | مسیر | چه کسی جواب می‌دهد |
 |---|---|
-| `/site/assets/*` | وب‌سرور (JS/CSS/تصاویر hash‌دار، خروجی `npm run build:site`) |
-| `/uploads/*` | وب‌سرور (فقط WebP بازسازی‌شده‌ی تصاویر محصول) |
-| `/css/filament/*`، `/js/filament/*`، `/fonts/*` | وب‌سرور (فایل‌های پنل) |
-| `/site/*.html` | **هیچ‌کس: در وب‌سرور ۴۰۴ شود** (بخش ۶) |
-| بقیه | `public/index.php` (Laravel) |
+| `/site/assets/*` | Nginx (JS، CSS و تصاویر فروشگاه) |
+| `/uploads/*` | Nginx (تصاویر محصول) |
+| `/css/*`، `/js/*`، `/fonts/*` | Nginx (فایل‌های پنل) |
+| `/site/*.html` | هیچ‌کس: ۴۰۴ |
+| بقیه، از جمله `/product/*`، `/payments/*`، `/admin`، `/api` | Laravel |
 
-- مسیرهای رزروشده که صفحه‌ی فروشگاه نیستند: `/admin`، `/livewire-*`، `/filament`،
-  `/api`، `/sanctum`، `/up`، `/uploads`، `/site`.
-- سلامت: `GET /api/v1/health` ← `200 {"status":"ok","database":"ok"}` یا `503` وقتی
-  دیتابیس در دسترس نیست. برای مانیتورینگ همین را بزنید (محدودیت ۳۰۰ درخواست در دقیقه
-  برای هر IP). `/up` فقط زنده بودن PHP را نشان می‌دهد.
-- صف لازم نیست: تبدیل تصاویر و ارسال پیامک هنگام همان درخواست انجام می‌شود (B-9، مرحله‌ی ۹).
-- **cron لازم است** (از مرحله‌ی ۹-۷): یک خط `schedule:run` هر دقیقه (بخش ۴، گام ۵). فعلاً
-  تنها کار زمان‌بندی‌شده پاک کردن کدهای پیامکی قدیمی است (`model:prune` برای `OtpCode`، هر روز
-  ساعت ۳:۳۰ به وقت تهران)، تا شماره‌ها و IPها بیش از `OTP_KEEP_DAYS` روز (پیش‌فرض ۷) نمانند.
-  فهرست کارها: `php artisan schedule:list`.
+### کدام build؟
 
-## ۲. حداقل‌های هاست
+| دستور | خروجی | کاربرد |
+|---|---|---|
+| **`npm run build:site`** | `backend/public/site` با base برابر `/site/` | **همین سرور** |
+| `npm run build` | `dist/` با base برابر `/baiku/` | فقط نسخه‌ی نمایشی GitHub Pages |
 
-| مورد | حداقل |
-|---|---|
-| PHP | 8.4 یا 8.5 (CI روی هر دو اجرا می‌شود)، با PHP-FPM |
-| افزونه‌های PHP | `pdo_mysql`، `mbstring`، `intl`، `gd` **با پشتیبانی WebP**، `exif`، `fileinfo`، `bcmath`، `zip`، `openssl`، `tokenizer`، `xml`، `ctype`، `curl` |
-| MySQL | 8.4 (همان نسخه‌ی CI)، `utf8mb4`؛ کاربر جدا برای برنامه فقط روی دیتابیس `baiku` |
-| وب‌سرور | Nginx یا Apache با HTTPS (گواهی معتبر، مثلاً Let's Encrypt) |
-| Composer | 2.x روی سرور |
-| Node.js | 22 (`^20.19` یا `>=22.12` برای Vite 8): فقط روی ماشین build؛ روی سرور لازم نیست اگر خروجی را آپلود کنید |
-| دسترسی | SSH، و امکان اجرای `php artisan` |
-| حجم آپلود | `upload_max_filesize` و `post_max_size` ≥ `8M`، Nginx: `client_max_body_size 8m` (عکس محصول حداکثر ۵MB است) |
-| حافظه | `memory_limit` ≥ `256M` (تبدیل تصویر با GD) |
-| دیسک | جای کد، دو نسخه‌ی قبلی، `storage/app/media-originals` (عکس‌های اصلی)، `public/uploads` و نسخه‌های پشتیبان دیتابیس |
+مقدار `base: '/baiku/'` در `vite.config.js` برای GitHub Pages است؛ برای همین build معمولی روی
+دامنه CSS و JS را پیدا نمی‌کرد. `build:site` خودش base درست را می‌گذارد، پس دیگر نه به
+`npx vite build --base=/` نیازی هست و نه به تغییر `vite.config.js`.
 
-اجرای `php -r 'var_dump(gd_info()["WebP Support"]);'` روی سرور باید `true` بدهد.
+## ۲. آوردن مرحله‌ی ۱۰ روی سرور
 
-## ۳. چیدمان پوشه‌ها روی سرور
+پیش‌نیاز: PR مرحله‌ی ۱۰ روی `main` مرج شده باشد. دستورها را به ترتیب و با کاربری که مالک
+`/var/www/baiku` است اجرا کنید. اگر دستوری خطا داد، ادامه ندهید.
 
-هر انتشار یک پوشه‌ی جدا است و `current` به نسخه‌ی فعال اشاره می‌کند؛ rollback یعنی
-عوض کردن همین پیوند. چیزهایی که باید بین نسخه‌ها بمانند در `shared` هستند:
+دستورهای `artisan` با `sudo -u www-data` اجرا می‌شوند تا فایل‌های لاگ و cache مال کاربر PHP-FPM
+باشند؛ وگرنه سایت بعداً نمی‌تواند در آن‌ها بنویسد و خطای ۵۰۰ می‌دهد.
 
-```
-/var/www/baiku/
-  releases/2026-12-20-1530/        ← یک نسخه (کل مخزن)
-  current -> releases/2026-12-20-1530
-  shared/
-    .env                            ← فقط این‌جا، chmod 640، مالک: کاربر deploy، گروه: کاربر وب‌سرور
-    storage/                        ← کل backend/storage (لاگ، session فایل، media-originals)
-    uploads/                        ← backend/public/uploads
-  backups/                          ← خروجی mysqldump
-```
-
-ریشه‌ی وب‌سرور: `/var/www/baiku/current/backend/public`.
-
-در هر نسخه‌ی جدید این پیوندها ساخته می‌شوند:
+### ۲-۱. بررسی اولیه
 
 ```bash
-ln -sfn /var/www/baiku/shared/.env     backend/.env
-rm -rf backend/storage   && ln -sfn /var/www/baiku/shared/storage backend/storage
-rm -rf backend/public/uploads && ln -sfn /var/www/baiku/shared/uploads backend/public/uploads
+cd /var/www/baiku
+git status --short          # باید خالی باشد
+git branch --show-current   # باید main باشد
+php -v | head -1            # باید 8.4.1 یا بالاتر باشد
+node -v                     # باید 22.12 یا بالاتر باشد
+php -r 'foreach (["pdo_mysql","mbstring","intl","gd","exif","fileinfo","bcmath","zip","openssl","tokenizer","xml","ctype","curl"] as $e) if (!extension_loaded($e)) echo "کم است: $e\n"; var_dump(gd_info()["WebP Support"]);'
 ```
 
-بار اول `shared/storage` را از `backend/storage` یک نسخه کپی کنید تا زیرپوشه‌ها
-(`app`، `framework/{cache,sessions,views}`، `logs`) وجود داشته باشند.
+خط آخر باید فقط `bool(true)` بدهد. افزونه‌ی کم را با `sudo apt install php8.4-<نام>` نصب کنید
+(برای `pdo_mysql` بسته‌ی `php8.4-mysql`).
 
-## ۴. نخستین راه‌اندازی (یک بار)
+سپس مطمئن شوید هیچ سفارشی با «پرداخت در محل» نیست (نام دیتابیس این‌جا `baiku` فرض شده است):
 
-1. دیتابیس و کاربر:
-   ```sql
-   CREATE DATABASE baiku CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-   CREATE USER 'baiku_app'@'localhost' IDENTIFIED BY '...';
-   GRANT ALL PRIVILEGES ON baiku.* TO 'baiku_app'@'localhost';
-   ```
-   رمز را مستقیم در کنسول MySQL وارد کنید، نه در فایل یا history شل.
-2. `.env`: از `backend/.env.production.example` کپی کنید و `APP_URL`،
-   `SANCTUM_STATEFUL_DOMAINS` (فقط host، بدون https)، `DB_PASSWORD`، `SMS_DRIVER` (سرویس
-   پیامک واقعی) و در صورت نیاز `TRUSTED_PROXIES` را پر کنید. سپس `php artisan key:generate`.
-   `APP_KEY` را جایی امن نگه دارید: بدون آن sessionها و داده‌ی رمزشده باز نمی‌شوند.
-3. یک انتشار کامل طبق بخش ۵ (در اولین بار مرحله‌ی پشتیبان دیتابیس خالی است).
-4. ساخت حساب مدیر (فقط تعاملی؛ رمز را خودِ دستور می‌پرسد و در history نمی‌ماند):
-   ```bash
-   php artisan baiku:create-admin
-   php artisan baiku:create-admin --staff   # در صورت نیاز، کارمند انبار
-   ```
-5. cron زمان‌بند لاراول، با **کاربر وب‌سرور** (همان که در `storage` می‌نویسد، مثلاً `www-data`)
-   تا فایل‌های لاگ و cache مالک درست داشته باشند:
-   ```bash
-   sudo crontab -u www-data -e
-   ```
-   و این یک خط (مسیر `current`، تا بعد از هر انتشار نسخه‌ی جدید اجرا شود):
-   ```cron
-   * * * * * cd /var/www/baiku/current/backend && php artisan schedule:run >> /dev/null 2>&1
-   ```
-   بررسی: `php artisan schedule:list` باید `model:prune --model='App\Models\OtpCode'` را با
-   `30 3 * * *` نشان دهد. فردای راه‌اندازی، کم شدن ردیف‌های قدیمی جدول `otp_codes` را ببینید.
-   در حالت `php artisan down` هم زمان‌بند کاری اجرا نمی‌کند، که برای این کار درست است.
-6. داده‌ی نمایشی (`CatalogSeeder`) را روی production اجرا **نکنید**؛ محصولات واقعی از پنل وارد می‌شوند.
+```bash
+sudo mysql baiku -e "SELECT COUNT(*) FROM orders WHERE payment_method = 'cash_on_delivery';"
+```
 
-## ۵. ترتیب انتشار
+باید `0` باشد. اگر نبود، مایگریشن مرحله‌ی ۱۰ عمداً متوقف می‌شود و چیزی را تغییر نمی‌دهد؛ اول
+تکلیف آن سفارش‌ها باید روشن شود.
 
-همه‌ی دستورهای `artisan` از پوشه‌ی `backend` نسخه‌ی جدید اجرا می‌شوند، مگر خلافش گفته شود.
+### ۲-۲. پشتیبان
 
-1. **دریافت کد** در پوشه‌ی تازه:
-   ```bash
-   cd /var/www/baiku/releases
-   git clone --depth 1 --branch main https://github.com/<owner>/baiku.git 2026-12-20-1530
-   ```
-2. **پیوندهای shared** (بخش ۳).
-3. **وابستگی‌های PHP** (بدون بسته‌های توسعه؛ `filament:upgrade` فایل‌های پنل را منتشر می‌کند):
-   ```bash
-   composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
-   ```
-4. **ساخت فروشگاه** (در ریشه‌ی مخزن):
-   ```bash
-   npm ci
-   npm run build:site        # خروجی: backend/public/site (base = /site/)
-   ```
-   اگر Node روی سرور نیست، همین دو دستور را روی ماشین build با همان commit اجرا کنید
-   و پوشه‌ی `backend/public/site` را به همان مسیر نسخه‌ی جدید آپلود کنید.
-   `npm run build` (خروجی `dist/` برای GitHub Pages) این‌جا به کار نمی‌آید.
-5. **پشتیبان دیتابیس، پیش از هر migrate**:
-   ```bash
-   mysqldump --single-transaction --routines --triggers --no-tablespaces \
-     -u baiku_app -p baiku | gzip > /var/www/baiku/backups/baiku-$(date +%F-%H%M).sql.gz
-   ```
-   رمز را خودِ `mysqldump` می‌پرسد (یا از `~/.my.cnf` با chmod 600 می‌خواند).
-   بررسی کنید فایل خالی نباشد (`gunzip -c ... | tail -1` باید `-- Dump completed` بدهد).
-6. **حالت تعمیر** روی نسخه‌ی فعلی (اگر migration دارد):
-   ```bash
-   php /var/www/baiku/current/backend/artisan down --retry=60
-   ```
-7. **migration**:
-   ```bash
-   php artisan migrate --force
-   ```
-8. **cacheها** (بعد از هر تغییر `.env` هم دوباره):
-   ```bash
-   php artisan optimize          # config، route، view و event
-   php artisan filament:optimize # کامپوننت‌ها و آیکون‌های پنل
-   ```
-9. **دسترسی پوشه‌ها**: کاربر وب‌سرور (مثلاً `www-data`) فقط روی این‌ها حق نوشتن دارد:
-   ```bash
-   chgrp -R www-data /var/www/baiku/shared/storage /var/www/baiku/shared/uploads backend/bootstrap/cache
-   chmod -R ug+rwX,o-rwx /var/www/baiku/shared/storage /var/www/baiku/shared/uploads backend/bootstrap/cache
-   ```
-   بقیه‌ی کد برای وب‌سرور فقط‌خواندنی است. `.env` را وب‌سرور نمی‌نویسد.
-10. **بررسی پیش از فعال‌سازی**:
-    ```bash
-    php artisan baiku:check-production
-    ```
-    باید هر ۱۴ مورد سبز و کد خروج ۰ باشد (APP_ENV و APP_DEBUG، APP_KEY، آدرس https با
-    دامنه‌ی واقعی، تنظیمات کوکی session، SANCTUM_STATEFUL_DOMAINS، سطح لاگ، اتصال دیتابیس،
-    پوشه‌های نوشتنی، build فروشگاه و سرویس پیامک). در غیر این صورت فعال نکنید.
-    مورد سرویس پیامک تا وقتی `SMS_DRIVER` خالی، `log` یا `fake` است شکست می‌خورد: این دو
-    درایور پیامکی نمی‌فرستند و مشتری‌ها بدون کد نمی‌توانند وارد شوند (سرویس واقعی: D2).
-    مورد build فروشگاه می‌سنجد که همه‌ی صفحه‌های `config/site.php` در `public/site` باشند و
-    خالی نباشند، `public/site/assets` فایل JS داشته باشد، و `index.html` با base درست
-    (`/site/`) ساخته شده باشد؛ یعنی خروجی `npm run build` (برای GitHub Pages، base `/baiku/`)
-    به‌جای آن کپی نشده باشد. بدون build درست، صفحه‌های فروشگاه `503` می‌دهند یا خالی می‌مانند.
-11. **فعال‌سازی** (اتمی):
-    ```bash
-    ln -sfn /var/www/baiku/releases/2026-12-20-1530 /var/www/baiku/current.tmp
-    mv -T /var/www/baiku/current.tmp /var/www/baiku/current
-    sudo systemctl reload php8.5-fpm   # پاک شدن OPcache نسخه‌ی قبلی
-    php /var/www/baiku/current/backend/artisan up
-    ```
-12. **آزمون دود** (smoke test):
-    ```bash
-    curl -fsS https://shop.example.ir/api/v1/health
-    curl -sI https://shop.example.ir/ | grep -iE '^(HTTP|cache-control|x-content-type-options)'
-    curl -sI https://shop.example.ir/site/index.html | head -1          # باید 404
-    curl -sI http://shop.example.ir/ | grep -i '^location'               # باید https://
-    ```
-    و در مرورگر: صفحه‌ی اصلی، یک محصول (`/product/...`)، سبد، ورود به پنل.
-13. **پاک‌سازی**: فقط دو نسخه‌ی آخر در `releases` و نسخه‌های پشتیبان ۳۰ روز اخیر را نگه دارید.
+```bash
+sudo install -d -m 700 /var/backups/baiku
+sudo bash -c 'set -o pipefail; mysqldump --single-transaction --routines --triggers --no-tablespaces baiku | gzip > /var/backups/baiku/before-stage-10.sql.gz'
+sudo bash -c 'gunzip -c /var/backups/baiku/before-stage-10.sql.gz | tail -1'   # باید Dump completed بدهد
+sudo cp -p backend/.env /var/backups/baiku/env-before-stage-10
+git rev-parse HEAD | sudo tee /var/backups/baiku/commit-before-stage-10
+```
 
-## ۶. وب‌سرور
+### ۲-۳. دسترسی پوشه‌ها
 
-### Nginx
+کاربر PHP-FPM فقط در این سه پوشه می‌نویسد. بقیه‌ی کد برایش فقط‌خواندنی است.
+
+```bash
+cd /var/www/baiku/backend
+mkdir -p public/uploads
+sudo chown -R "$USER":www-data storage bootstrap/cache public/uploads
+sudo chmod -R ug+rwX storage bootstrap/cache public/uploads
+sudo find storage bootstrap/cache public/uploads -type d -exec chmod g+s {} +
+sudo chown "$USER":www-data .env
+sudo chmod 640 .env
+```
+
+### ۲-۴. حالت تعمیر و دریافت کد
+
+```bash
+sudo -u www-data php artisan down --retry=60
+sudo -u www-data php artisan optimize:clear
+cd /var/www/baiku
+git pull --ff-only
+```
+
+### ۲-۵. فایل `.env`
+
+`backend/.env` را باز کنید (`nano /var/www/baiku/backend/.env`) و این مقدارها را **دقیقاً** همین
+بگذارید. هر کدام نبود اضافه کنید. `APP_KEY` و `DB_*` را که الان کار می‌کنند عوض **نکنید**.
+
+```ini
+APP_ENV=production
+APP_DEBUG=false
+APP_URL=https://baikucyclet.com
+
+LOG_CHANNEL=stack
+LOG_STACK=daily
+LOG_LEVEL=warning
+
+SESSION_DOMAIN=null
+SESSION_HTTP_ONLY=true
+SESSION_SAME_SITE=lax
+SESSION_SECURE_COOKIE=true
+
+SANCTUM_STATEFUL_DOMAINS=baikucyclet.com
+TRUSTED_PROXIES=
+
+SMS_DRIVER=log
+PAYMENT_DRIVER=sandbox
+PAYMENT_HOLD_MINUTES=15
+```
+
+- ⚠️ `APP_ENV` باید `production` باشد. با هر مقدار دیگری (مثلاً `local`) صفحه‌ی «بانک آزمایشی»
+  روی سایت باز می‌شود و هر کسی می‌تواند سفارشش را بدون پول «پرداخت‌شده» کند.
+- `SMS_DRIVER=log` و `PAYMENT_DRIVER=sandbox` موقتی‌اند، تا سرویس پیامک و درگاه واقعی وصل شوند
+  (بخش ۴). خالی‌شان **نگذارید**: با `PAYMENT_DRIVER` خالی، لغو خودکار سفارش‌های پرداخت‌نشده هم
+  از کار می‌افتد.
+- دستور `php artisan key:generate` را دوباره اجرا نکنید؛ `APP_KEY` تازه همه را از حساب بیرون می‌کند.
+
+### ۲-۶. بسته‌ها و ساخت فروشگاه
+
+```bash
+cd /var/www/baiku/backend
+composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
+cd /var/www/baiku
+npm ci
+npm run build:site
+```
+
+`composer install` فایل‌های CSS و JS پنل را هم در `backend/public` می‌سازد.
+
+### ۲-۷. دیتابیس و cache
+
+```bash
+cd /var/www/baiku/backend
+sudo -u www-data php artisan migrate --force
+sudo -u www-data php artisan optimize
+sudo -u www-data php artisan filament:optimize
+```
+
+داده‌ی نمایشی (`db:seed`) را روی این سرور اجرا نکنید؛ محصول‌ها از پنل وارد می‌شوند.
+
+### ۲-۸. تنظیم PHP برای آپلود عکس
+
+پیش‌فرض PHP فقط ۲ مگابایت را می‌پذیرد، ولی عکس محصول تا ۵ مگابایت مجاز است.
+
+```bash
+printf 'upload_max_filesize = 8M\npost_max_size = 8M\nmemory_limit = 256M\n' | sudo tee /etc/php/8.4/fpm/conf.d/99-baiku.ini
+sudo systemctl restart php8.4-fpm
+```
+
+### ۲-۹. Nginx
+
+فایل کامل در بخش ۳ است. اول ببینید تنظیم فعلی در کدام فایل است و از آن پشتیبان بگیرید:
+
+```bash
+sudo grep -rl baikucyclet.com /etc/nginx/sites-enabled /etc/nginx/conf.d
+sudo cp -aL /etc/nginx/sites-enabled /var/backups/baiku/nginx-before-stage-10
+```
+
+فایل هدرها و فایل سایت را طبق بخش ۳ بسازید، بعد تنظیم قبلی را غیرفعال و جدید را فعال کنید.
+به‌جای `<فایل قبلی>` نامی را بگذارید که دستور `grep` نشان داد:
+
+```bash
+sudo rm /etc/nginx/sites-enabled/<فایل قبلی>
+sudo ln -s /etc/nginx/sites-available/baikucyclet.com /etc/nginx/sites-enabled/baikucyclet.com
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+اگر فایل قبلی هم همین نام `baikucyclet.com` را دارد، فقط محتوایش را عوض کنید و دو خط اول را
+اجرا نکنید. اگر `nginx -t` خطا داد، reload نکنید؛ سایت با تنظیم قبلی به کار ادامه می‌دهد.
+
+### ۲-۱۰. cron
+
+لغو خودکار سفارش‌های پرداخت‌نشده و پاک کردن کدهای پیامکی قدیمی به این خط وابسته‌اند.
+
+```bash
+sudo crontab -u www-data -e
+```
+
+```cron
+* * * * * cd /var/www/baiku/backend && php artisan schedule:run >> /dev/null 2>&1
+```
+
+بررسی: `sudo -u www-data php artisan schedule:list` باید `baiku:expire-payments` (هر دقیقه) و
+`model:prune` (هر روز ۳:۳۰) را نشان دهد.
+
+### ۲-۱۱. بررسی و باز کردن سایت
+
+```bash
+cd /var/www/baiku/backend
+sudo -u www-data php artisan baiku:check-production
+```
+
+فعلاً باید **۱۳ مورد از ۱۵ سبز** باشد. فقط «سرویس پیامک» و «درگاه پرداخت» قرمزند، چون هنوز
+واقعی نیستند. اگر مورد دیگری قرمز بود، اول آن را درست کنید. سپس:
+
+```bash
+sudo systemctl reload php8.4-fpm
+sudo -u www-data php artisan up
+```
+
+آزمون سریع:
+
+```bash
+curl -s https://baikucyclet.com/api/v1/health                              # "status":"ok"
+curl -sI https://baikucyclet.com/ | head -1                                # 200
+curl -sI https://baikucyclet.com/payment-result.html | head -1             # 200
+curl -sI https://baikucyclet.com/site/index.html | head -1                 # 404
+curl -sI https://baikucyclet.com/.env | head -1                            # 404
+curl -sI https://baikucyclet.com/css/filament/filament/app.css | head -1   # 200
+curl -sI https://www.baikucyclet.com/ | grep -i '^location'                # https://baikucyclet.com/
+curl -sI https://baikucyclet.com/product/none | grep -i '^x-frame-options' # یعنی به Laravel رسیده است
+```
+
+و در مرورگر: صفحه‌ی اصلی، فهرست لاستیک‌ها و ورود به پنل. پوشه‌ی `/var/www/baiku/dist` دیگر
+استفاده نمی‌شود.
+
+### ۲-۱۲. ساخت اولین حساب مدیر
+
+```bash
+cd /var/www/baiku/backend
+sudo -u www-data php artisan baiku:create-admin
+```
+
+دستور این‌ها را به ترتیب می‌پرسد:
+
+1. `Name`: نام شما
+2. `Email`: ایمیلی که با آن وارد پنل می‌شوید
+3. `Password`: حداقل ۱۲ کاراکتر، شامل حرف و عدد (هنگام نوشتن دیده نمی‌شود)
+4. `Password again`: تکرار رمز
+
+بعد از پیام `Created admin` از **`https://baikucyclet.com/admin/login`** با همان ایمیل و رمز
+وارد شوید.
+
+- رمز را در خود دستور ننویسید؛ دستور آن را می‌پرسد تا در history سرور نماند.
+- برای کارمند (سفارش‌ها، محصولات و موجودی): `sudo -u www-data php artisan baiku:create-admin --staff`
+- ورود پنل با ایمیل و رمز است و به پیامک نیازی ندارد. مشتری‌ها جدا و با موبایل وارد می‌شوند.
+- بازیابی رمز در پنل نیست. اگر رمز گم شد، با همین دستور و یک ایمیل دیگر حساب تازه بسازید.
+
+## ۳. تنظیم کامل Nginx
+
+فایل اول، هدرهای امنیتی برای فایل‌هایی که Nginx خودش می‌دهد:
+
+```bash
+sudo nano /etc/nginx/snippets/baiku-security-headers.conf
+```
 
 ```nginx
-# /etc/nginx/snippets/baiku-security-headers.conf
-# همان هدرهای SecurityHeaders لاراول، برای فایل‌هایی که PHP نمی‌بیند.
 add_header X-Content-Type-Options "nosniff" always;
 add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 add_header X-Frame-Options "SAMEORIGIN" always;
 ```
 
+فایل دوم، خود سایت:
+
+```bash
+sudo nano /etc/nginx/sites-available/baikucyclet.com
+```
+
 ```nginx
+# http -> https
 server {
     listen 80;
-    server_name shop.example.ir;
-    return 301 https://$host$request_uri;
+    server_name baikucyclet.com www.baikucyclet.com;
+    return 301 https://baikucyclet.com$request_uri;
+}
+
+# www -> دامنه‌ی اصلی (ورود مشتری فقط روی یک دامنه کار می‌کند)
+server {
+    listen 443 ssl http2;
+    server_name www.baikucyclet.com;
+
+    ssl_certificate /etc/letsencrypt/live/baikucyclet.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/baikucyclet.com/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+
+    return 301 https://baikucyclet.com$request_uri;
 }
 
 server {
-    listen 443 ssl;
-    http2 on;
-    server_name shop.example.ir;
-    # ssl_certificate ...; ssl_certificate_key ...;
+    listen 443 ssl http2;
+    server_name baikucyclet.com;
 
-    root /var/www/baiku/current/backend/public;
+    ssl_certificate /etc/letsencrypt/live/baikucyclet.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/baikucyclet.com/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+
+    root /var/www/baiku/backend/public;
     index index.php;
     charset utf-8;
     client_max_body_size 8m;
     server_tokens off;
 
-    # فایل‌ها و پوشه‌های پنهان (.env، .git و ...) هرگز
-    location ~ /\.(?!well-known) { deny all; return 404; }
+    # فایل‌های پنهان (.env، .git و ...) هرگز
+    location ~ /\.(?!well-known) { return 404; }
 
     # فایل‌های build فروشگاه: نام hash‌دار، cache یک‌ساله
     location ^~ /site/assets/ {
         include snippets/baiku-security-headers.conf;
-        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header Cache-Control "public, max-age=31536000, immutable";
         try_files $uri =404;
         access_log off;
     }
-    # بقیه‌ی /site/، از جمله نسخه‌ی خام صفحه‌ها (/site/index.html و ...): ۴۰۴.
-    # صفحه‌ها فقط از مسیرهای Laravel (/، /tires.html، /product/...) با فهرست سفید و هدرها سرو می‌شوند.
+
+    # نسخه‌ی خام صفحه‌ها؛ صفحه‌ها فقط از Laravel سرو می‌شوند
     location ^~ /site/ { return 404; }
 
-    # تصاویر محصول (WebP بازسازی‌شده)؛ هیچ اسکریپتی این‌جا اجرا نمی‌شود
+    # تصاویر محصول؛ هیچ اسکریپتی این‌جا اجرا نمی‌شود
     location ^~ /uploads/ {
         include snippets/baiku-security-headers.conf;
-        add_header Cache-Control "public, max-age=86400" always;
+        add_header Cache-Control "public, max-age=86400";
         try_files $uri =404;
         location ~ (\.php$|/\.) { return 404; }
     }
 
-    # فایل‌های پنل Filament
+    # فایل‌های پنل مدیریت
     location ~ ^/(css|js|fonts)/ {
         include snippets/baiku-security-headers.conf;
-        add_header Cache-Control "public, max-age=604800" always;
+        add_header Cache-Control "public, max-age=604800";
         try_files $uri =404;
     }
 
     location = /favicon.ico { include snippets/baiku-security-headers.conf; access_log off; log_not_found off; }
     location = /robots.txt  { include snippets/baiku-security-headers.conf; access_log off; log_not_found off; }
 
+    # بقیه: Laravel (صفحه‌ها، /product، /payments، /api، /admin)
     location / {
         try_files $uri /index.php?$query_string;
     }
 
     # فقط index.php اجرا می‌شود
     location = /index.php {
-        fastcgi_pass unix:/run/php/php8.5-fpm.sock;
+        fastcgi_pass unix:/run/php/php8.4-fpm.sock;
+        include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
         fastcgi_param DOCUMENT_ROOT $realpath_root;
-        include fastcgi_params;
         fastcgi_hide_header X-Powered-By;
     }
     location ~ \.php$ { return 404; }
 }
 ```
 
-نکته‌ها:
-- هدرهای امنیتی فقط در locationهای ایستا آمده‌اند، نه در سطح `server`: پاسخ‌های PHP این هدرها
-  را از middleware لاراول می‌گیرند و تکرارشان هدر دوتایی می‌سازد. در Nginx یک `add_header`
-  درون location همه‌ی `add_header`های سطح بالاتر را خنثی می‌کند؛ برای همین snippet در هر
-  location جدا include شده است.
-- `$realpath_root` لازم است تا بعد از عوض شدن پیوند `current`، PHP-FPM فایل نسخه‌ی جدید را ببیند.
-- CSP و HSTS هنوز اضافه نشده‌اند (تصمیم ۸). HSTS را بعد از چند روز کار پایدار روی https با
-  `max-age` کوتاه شروع کنید.
-- اگر پشت load balancer یا CDN هستید، `TRUSTED_PROXIES` را در `.env` با آدرس‌های آن پر کنید،
-  وگرنه ForceHttps درخواست‌ها را http می‌بیند و محدودیت‌ها همه‌ی کاربران را یک IP می‌شمارند.
+- مسیر گواهی را با `sudo certbot certificates` مقایسه کنید؛ گواهی باید هر دو نام
+  `baikucyclet.com` و `www.baikucyclet.com` را داشته باشد.
+- Nginx 1.24 دستور `http2 on;` را نمی‌شناسد (از 1.25.1 آمده است)؛ `listen 443 ssl http2;` درست است.
+- هدرهای امنیتی پاسخ‌های Laravel را خود Laravel می‌گذارد. آن‌ها را در سطح `server` تکرار نکنید.
+- بعد از فعال شدن، تمدید گواهی را یک بار امتحان کنید: `sudo certbot renew --dry-run`
 
-### Apache (اگر هاست Nginx ندارد)
+## ۴. پیامک و پرداخت
 
-`AllowOverride All` روی `backend/public` لازم است تا `.htaccess` لاراول کار کند. این‌ها را
-به VirtualHost (یا بالای `.htaccess`) اضافه کنید:
+تا وقتی سرویس‌های واقعی وصل نشده‌اند:
 
-```apache
-<IfModule mod_headers.c>
-    <LocationMatch "^/(site/assets|uploads|css/filament|js/filament|fonts)/">
-        Header always set X-Content-Type-Options "nosniff"
-        Header always set Referrer-Policy "strict-origin-when-cross-origin"
-        Header always set X-Frame-Options "SAMEORIGIN"
-    </LocationMatch>
-    <LocationMatch "^/site/assets/">
-        Header always set Cache-Control "public, max-age=31536000, immutable"
-    </LocationMatch>
-</IfModule>
+| کار | وضعیت |
+|---|---|
+| دیدن فروشگاه، کار با پنل، وارد کردن محصول | کار می‌کند |
+| ورود مشتری | پیامک نمی‌رود؛ کد فقط در `backend/storage/logs/sms.log` نوشته می‌شود |
+| پرداخت | پیام «اتصال به درگاه پرداخت برقرار نشد» و لغو خودکار سفارش بعد از ۱۵ دقیقه |
 
-RedirectMatch 404 "^/site/(?!assets/).*"
-RedirectMatch 404 "/\.(?!well-known)"
+`sms.log` شماره‌ی موبایل و کد ورود دارد؛ آن را جایی نفرستید و بعد از وصل شدن سرویس واقعی پاک کنید.
 
-<Directory /var/www/baiku/current/backend/public/uploads>
-    Options -Indexes -ExecCGI
-    <FilesMatch "\.(php|phar|phtml)$">
-        Require all denied
-    </FilesMatch>
-</Directory>
-```
+**پرداخت چطور کار می‌کند:**
 
-## ۷. Rollback
+- سفارش با وضعیت «در انتظار پرداخت» ثبت می‌شود و موجودی `PAYMENT_HOLD_MINUTES` دقیقه (پیش‌فرض
+  ۱۵) نگه داشته می‌شود. در این مدت مشتری می‌تواند دوباره پرداخت کند.
+- بعد از مهلت، cron هر دقیقه سفارش را لغو می‌کند و موجودی را برمی‌گرداند. اگر سفارش‌های
+  پرداخت‌نشده لغو نمی‌شوند، اول cron را بررسی کنید (بخش ۲-۱۰).
+- بانک مشتری را به `https://baikucyclet.com/payments/callback/...` برمی‌گرداند و نتیجه همیشه از
+  خود درگاه پرسیده می‌شود. پرداختی که بعد از مهلت برسد تأیید نمی‌شود و درگاه پول را برمی‌گرداند.
+- مبلغ‌ها در سایت تومان‌اند و هنگام ارسال به درگاه به ریال تبدیل می‌شوند.
+- **بازگشت وجه خودکار نیست.** اگر سفارش پرداخت‌شده لغو شود، پول باید از پنل درگاه برگردانده شود.
+  این سفارش‌ها در پنل با فیلتر «وضعیت پرداخت: لغوشده پس از پرداخت» پیدا می‌شوند.
 
-**فقط کد عوض شده (بدون migration):**
+**وقتی سرویس پیامک یا درگاه واقعی به کد اضافه شد:** نسخه‌ی جدید را بیاورید (بخش ۵)، `SMS_DRIVER`
+یا `PAYMENT_DRIVER` و کلیدهایش را در `.env` بگذارید، `sudo -u www-data php artisan optimize` را
+اجرا کنید و `baiku:check-production` را ببینید. فروش واقعی را وقتی شروع کنید که **هر ۱۵ مورد**
+سبز باشد.
+
+## ۵. به‌روزرسانی‌های بعدی
+
+`git pull` به‌تنهایی کافی نیست. هر بار:
+
 ```bash
-ln -sfn /var/www/baiku/releases/<نسخه‌ی قبلی> /var/www/baiku/current.tmp
-mv -T /var/www/baiku/current.tmp /var/www/baiku/current
-sudo systemctl reload php8.5-fpm
+cd /var/www/baiku
+git status --short                       # باید خالی باشد
+git rev-parse HEAD | sudo tee /var/backups/baiku/last-commit
+sudo bash -c 'set -o pipefail; mysqldump --single-transaction --routines --triggers --no-tablespaces baiku | gzip > /var/backups/baiku/baiku-$(date +%F-%H%M).sql.gz'
+cd backend
+sudo -u www-data php artisan down --retry=60
+sudo -u www-data php artisan optimize:clear
+cd ..
+git pull --ff-only
+cd backend
+composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
+cd ..
+npm ci
+npm run build:site
+cd backend
+sudo -u www-data php artisan migrate --force
+sudo -u www-data php artisan optimize
+sudo -u www-data php artisan filament:optimize
+sudo -u www-data php artisan baiku:check-production
+sudo systemctl reload php8.4-fpm
+sudo -u www-data php artisan up
 ```
-cacheهای نسخه‌ی قبلی همراه خودش در `bootstrap/cache` هستند. اگر `.env` هم عوض شده بود،
-پس از برگرداندن آن `php artisan optimize` را در نسخه‌ی قبلی دوباره اجرا کنید.
 
-**migration هم اجرا شده بود:**
-1. `php artisan down` روی نسخه‌ی فعلی.
-2. اگر migrationهای جدید فقط جدول یا ستون **اضافه** کرده‌اند، معمولاً برگرداندن کد کافی است
-   و دیتابیس می‌تواند بماند. در غیر این صورت:
-3. `php artisan migrate:rollback --step=<تعداد migrationهای همین انتشار> --force` از نسخه‌ی
-   **جدید** (که فایل migrationها را دارد)، پیش از برگرداندن پیوند؛
-   یا اگر `down()` امن نیست، بازگردانی نسخه‌ی پشتیبان همان انتشار:
-   ```bash
-   gunzip -c /var/www/baiku/backups/baiku-<زمان>.sql.gz | mysql -u baiku_app -p baiku
-   ```
-   ⚠️ بازگردانی پشتیبان سفارش‌ها و تغییرات موجودی بعد از زمان پشتیبان را پاک می‌کند؛ پیش از
-   آن از وضعیت فعلی هم یک پشتیبان جدا بگیرید تا سفارش‌های این فاصله دستی منتقل شوند.
-4. برگرداندن پیوند `current` (بالا)، reload PHP-FPM، `php artisan up`، آزمون دود.
+بعد از هر تغییر `.env` هم `sudo -u www-data php artisan optimize` لازم است، وگرنه مقدار تازه
+خوانده نمی‌شود.
 
-## ۸. پس از انتشار
+## ۶. برگشت به نسخه‌ی قبلی
 
-- `storage/logs/laravel-*.log` (روزانه، سطح warning به بالا) را مرور کنید.
-- `GET /api/v1/health` را در مانیتورینگ هر دقیقه بزنید؛ `503` یعنی دیتابیس.
-- cron زمان‌بند (بخش ۴، گام ۵) پس از هر جابه‌جایی سرور یا تغییر کاربر دوباره بررسی شود؛
-  اگر اجرا نشود، کدهای پیامکی قدیمی پاک نمی‌شوند (محدودیت‌ها همچنان درست کار می‌کنند).
-- پشتیبان دیتابیس روزانه (cron سیستم، همان دستور بخش ۵) و پشتیبان هفتگی
-  `shared/storage/app/media-originals` و `shared/uploads`.
-- `php artisan baiku:check-production` را پس از هر تغییر `.env` اجرا کنید.
-- آزمون کارایی ۱۰ هزار محصول دستی است و روی production اجرا نمی‌شود.
+`migrate:rollback` و `migrate:fresh` روی این سرور عمداً قفل‌اند تا داده‌ای پاک نشود. برگشت یعنی کد
+قبلی، و اگر دیتابیس عوض شده، پشتیبان همان به‌روزرسانی.
 
-## ۹. GitHub Pages
+**فقط کد (مایگریشنی اجرا نشده بود):**
 
-`.github/workflows/deploy.yml` از مرحله‌ی ۸ فقط دستی است (`workflow_dispatch`) و با push به
-`main` اجرا نمی‌شود. نسخه‌ی Pages بک‌اند ندارد و برای فروشگاه واقعی به کار نمی‌آید؛ فقط برای
-یک نسخه‌ی نمایشی آگاهانه، از تب Actions اجرا شود.
+```bash
+cd /var/www/baiku/backend
+sudo -u www-data php artisan down
+sudo -u www-data php artisan optimize:clear
+cd ..
+git checkout "$(sudo cat /var/backups/baiku/last-commit)"
+```
+
+سپس مثل بخش ۵ از `composer install` تا `up`، بدون `migrate`. برای به‌روزرسانی بعدی اول
+`git checkout main` بزنید.
+
+**مایگریشن هم اجرا شده بود:** پیش از `composer install` پشتیبان را برگردانید. ⚠️ این کار همه‌ی
+سفارش‌ها و تغییرهای بعد از زمان پشتیبان را پاک می‌کند؛ اول از وضعیت فعلی هم پشتیبان بگیرید.
+
+```bash
+sudo bash -c 'mysql -e "DROP DATABASE baiku; CREATE DATABASE baiku CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"'
+sudo bash -c 'gunzip -c /var/backups/baiku/<نام فایل>.sql.gz | mysql baiku'
+```
+
+**برگشت از خود مرحله‌ی ۱۰** (فایل‌های `before-stage-10`): علاوه بر این‌ها، `.env` و تنظیم Nginx را هم از
+`/var/backups/baiku` برگردانید، چون نسخه‌ی قبلی از `dist` سرو می‌شد. اگر سفارش آنلاینی ثبت شده باشد،
+کد قبلی آن را نمی‌تواند بخواند.
+
+## ۷. نگهداری
+
+- پشتیبان روزانه‌ی دیتابیس و عکس‌ها، در فایل `/etc/cron.d/baiku-backup`:
+
+  ```cron
+  15 4 * * * root bash -c 'set -o pipefail; mysqldump --single-transaction --no-tablespaces baiku | gzip > /var/backups/baiku/daily-$(date +\%F).sql.gz'
+  30 4 * * 5 root tar -czf /var/backups/baiku/media-$(date +\%F).tar.gz -C /var/www/baiku/backend storage/app/media-originals public/uploads
+  0 5 * * * root find /var/backups/baiku -maxdepth 1 \( -name 'daily-*' -o -name 'media-*' \) -mtime +30 -delete
+  ```
+
+  پشتیبان روی همین سرور کافی نیست؛ هر هفته یک نسخه را جای دیگری هم نگه دارید.
+- لاگ‌ها: `backend/storage/logs/laravel-*.log` (روزانه).
+- مانیتورینگ: `https://baikucyclet.com/api/v1/health`؛ پاسخ `503` یعنی دیتابیس در دسترس نیست.
+- `baiku:check-production` را بعد از هر تغییر `.env` اجرا کنید.
+- HSTS و CSP هنوز فعال نیستند. HSTS را بعد از چند روز کار پایدار اضافه کنید.
+- آزمون کارایی ۱۰ هزار محصول روی این سرور اجرا نمی‌شود.

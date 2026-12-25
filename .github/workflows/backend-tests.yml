@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   tests:
-    name: PHP ${{ matrix.php }}
+    name: PHP ${{ matrix.php }}${{ matrix.mysql != '8.4' && format(' / MySQL {0}', matrix.mysql) || '' }}
     runs-on: ubuntu-latest
 
     strategy:
@@ -28,10 +28,15 @@ jobs:
         # composer.lock currently resolves Symfony 8.2 (requires PHP >= 8.4.1),
         # so 8.4 is the lowest version the locked dependencies can run on.
         php: ['8.4', '8.5']
+        mysql: ['8.4']
+        include:
+          # The live server (docs/deploy.md): PHP 8.4 with MySQL 8.0.
+          - php: '8.4'
+            mysql: '8.0'
 
     services:
       mysql:
-        image: mysql:8.4
+        image: mysql:${{ matrix.mysql }}
         env:
           # CI-only credentials; unrelated to any developer or production password.
           MYSQL_ROOT_PASSWORD: ci-root-only

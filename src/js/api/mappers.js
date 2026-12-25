@@ -323,6 +323,12 @@ export function toOrder(data) {
     grandTotal: data.grand_total,
     itemsCount: data.items_count ?? null,
     placedAt: data.placed_at,
+    canPay: Boolean(data.can_pay),
+    paySecondsLeft: data.payment_seconds_left ?? null,
+    paidAt: data.paid_at ?? null,
+    lastPayment: data.last_payment
+      ? { status: data.last_payment.status, label: data.last_payment.status_label, message: data.last_payment.message, refId: data.last_payment.ref_id ?? null }
+      : null,
     subtotal: data.subtotal ?? null,
     shippingTotal: data.shipping_total ?? null,
     discountTotal: data.discount_total ?? null,

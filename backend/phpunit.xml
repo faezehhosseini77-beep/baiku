@@ -37,6 +37,7 @@
         <env name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="SMS_DRIVER" value="fake" force="true"/>
+        <env name="PAYMENT_DRIVER" value="fake" force="true"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="SANCTUM_STATEFUL_DOMAINS" value="localhost:5173,127.0.0.1:5173" force="true"/>

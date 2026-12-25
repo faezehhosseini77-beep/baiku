@@ -6,13 +6,17 @@
   - ثبت سفارش ورود لازم دارد (D17): مهمان پنجره‌ی ورود را می‌بیند و فرم پاک نمی‌شود.
   - Idempotency-Key تا ثبت موفق در sessionStorage می‌ماند (checkout-state.js).
   - پاسخ ۴۰۹: quote تازه روی سبد و خلاصه اعمال می‌شود و کاربر مبلغ جدید را دوباره تأیید می‌کند.
-  - روش پرداخت فقط «پرداخت در محل یا هماهنگی تلفنی» است (D10). مبلغ‌ها بدون مالیات‌اند (D11).
+  - پرداخت فقط اینترنتی است (مرحله‌ی ۱۰): بعد از ثبت سفارش، مشتری خودکار به درگاه می‌رود. اگر
+    درگاه جواب نداد، سفارش ثبت‌شده می‌ماند و همان‌جا دکمه‌ی پرداخت و مهلتش هست.
+  - مبلغ‌ها بدون مالیات‌اند (D11).
 */
 import "./common.js";
 import { session } from "./session.js";
 import { createShopApi } from "./shop-api.js";
 import { quoteItems } from "./cart-store.js";
 import { TAX_NOTE, cartView, checkoutErrors, createKeyStore, mobilePrefill, orderBody, validateAddress } from "./checkout-state.js";
+import { page as pageUrl } from "./links.js";
+import { mountPayBox, payBoxHtml } from "./payment.js";
 import { formatPrice, escapeHtml } from "./utils.js";
 
 const shop = createShopApi(session);
@@ -28,8 +32,8 @@ const alertBox = document.getElementById("checkout-alert");
 const loginHint = document.getElementById("checkout-login-hint");
 const submitBtn = document.getElementById("checkout-submit");
 
-const SUBMIT_LABEL = "ثبت سفارش";
-const CONFIRM_LABEL = "تأیید مبلغ جدید و ثبت سفارش";
+const SUBMIT_LABEL = "ثبت سفارش و پرداخت";
+const CONFIRM_LABEL = "تأیید مبلغ جدید و پرداخت";
 const BUSY_LABEL = "در حال ثبت سفارش…";
 
 let quote = null; // آخرین quote برای همین سبد
@@ -166,7 +170,7 @@ document.addEventListener("baiku:auth", (e) => {
   prefillMobile();
   if (authUser && !loginHint.classList.contains("hidden")) {
     loginHint.classList.add("hidden");
-    showAlert("وارد شدید. حالا می‌توانید «ثبت سفارش» را بزنید.");
+    showAlert("وارد شدید. حالا می‌توانید «ثبت سفارش و پرداخت» را بزنید.");
   }
 });
 
@@ -225,7 +229,7 @@ form.addEventListener("submit", async (e) => {
   try {
     const order = await shop.placeOrder(body, key);
     keys.clear();
-    showSuccess(order);
+    showPlaced(order);
   } catch (error) {
     const result = checkoutErrors(error);
     for (const [name, message] of Object.entries(result.fields)) showError(name, message);
@@ -249,7 +253,8 @@ form.addEventListener("submit", async (e) => {
   }
 });
 
-function showSuccess(order) {
+// سفارش ثبت شد: مستقیم به درگاه. این جعبه وقتی دیده می‌شود که درگاه جواب ندهد یا مشتری برگردد
+function showPlaced(order) {
   placed = true;
   document.getElementById("order-code").textContent = order.number;
   document.getElementById("order-total").textContent = formatPrice(order.grandTotal);
@@ -257,9 +262,18 @@ function showSuccess(order) {
   content.classList.add("hidden");
   emptyBox.classList.add("hidden");
   noticeEl.classList.add("hidden");
+  document.getElementById("order-link").href = pageUrl(`account.html?order=${encodeURIComponent(order.number)}`);
   done.classList.remove("hidden");
   done.focus();
   window.scrollTo({ top: 0, behavior: "smooth" });
+
+  const resultUrl = pageUrl(`payment-result.html?order=${encodeURIComponent(order.number)}`);
+  // سبد دیگر خالی است: بازگشت از بانک یا تازه‌کردن صفحه باید به همین سفارش برسد، نه به «سبد خالی»
+  history.replaceState(null, "", resultUrl);
+  if (!order.canPay) return location.reload(); // همان کلید، سفارشی که قبلاً پرداخت یا لغو شده
+  const payRoot = document.getElementById("order-pay");
+  payRoot.innerHTML = payBoxHtml();
+  mountPayBox(payRoot, { shop, order, onChange: () => location.reload() }).pay();
 }
 
 alertBox.setAttribute("tabindex", "-1");

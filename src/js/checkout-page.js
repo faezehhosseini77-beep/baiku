@@ -3,6 +3,8 @@
 
   - خلاصه‌ی سفارش و همه‌ی مبلغ‌ها فقط از پاسخ POST /cart/quote ساخته می‌شوند (ب-۶-۲)؛
     تا quote نرسیده، دکمه‌ی ثبت غیرفعال است.
+  - روش ارسال: گزینه‌های مجاز و مبلغشان با استان و شهر از همان quote می‌آیند؛ انتخاب هر روش
+    quote تازه می‌گیرد، پس جمع کل همیشه جمع سرور است.
   - ثبت سفارش ورود لازم دارد (D17): مهمان پنجره‌ی ورود را می‌بیند و فرم پاک نمی‌شود.
   - Idempotency-Key تا ثبت موفق در sessionStorage می‌ماند (checkout-state.js).
   - پاسخ ۴۰۹: quote تازه روی سبد و خلاصه اعمال می‌شود و کاربر مبلغ جدید را دوباره تأیید می‌کند.
@@ -14,7 +16,8 @@ import "./common.js";
 import { session } from "./session.js";
 import { createShopApi } from "./shop-api.js";
 import { quoteItems } from "./cart-store.js";
-import { TAX_NOTE, cartView, checkoutErrors, createKeyStore, mobilePrefill, orderBody, validateAddress } from "./checkout-state.js";
+import { SHIPPING_REQUIRED, TAX_NOTE, cartView, checkoutErrors, createKeyStore, mobilePrefill, orderBody, validateAddress } from "./checkout-state.js";
+import { COLLECT_NOTE, PROVINCES, shippingCost, shippingLine, shippingName, shippingQuery } from "./shipping.js";
 import { page as pageUrl } from "./links.js";
 import { mountPayBox, payBoxHtml } from "./payment.js";
 import { formatPrice, escapeHtml } from "./utils.js";
@@ -30,14 +33,19 @@ const done = document.getElementById("checkout-done");
 const noticeEl = document.getElementById("checkout-notice");
 const alertBox = document.getElementById("checkout-alert");
 const loginHint = document.getElementById("checkout-login-hint");
+const shippingBox = document.getElementById("shipping-options");
+const cityHint = document.getElementById("city-hint");
 const submitBtn = document.getElementById("checkout-submit");
 
 const SUBMIT_LABEL = "ثبت سفارش و پرداخت";
 const CONFIRM_LABEL = "تأیید مبلغ جدید و پرداخت";
 const BUSY_LABEL = "در حال ثبت سفارش…";
 
-let quote = null; // آخرین quote برای همین سبد
-let quoteFor = "";
+let quote = null; // آخرین quote
+let quoteFor = ""; // سبد + نشانی + روش ارسالی که quote برایش است
+let quoteCart = ""; // فقط سبد آن quote
+let quotePlace = ""; // فقط استان و شهر آن quote
+let method = null; // روش ارسال انتخاب‌شده
 let quoteState = "idle"; // idle | loading | ok | error
 let quoteSeq = 0;
 let submitting = false;
@@ -47,19 +55,24 @@ let authUser = window.Auth?.user() ?? null;
 let authKnown = false; // پاسخ /me هنوز نرسیده باشد، سرور با ۴۰۱ خبر می‌دهد
 
 const cartKey = (items) => JSON.stringify(quoteItems(items));
-const freshQuote = () => (quote && quoteFor === cartKey(window.Cart.items()) ? quote : null);
+const place = () => ({ province: form.elements.province.value, city: form.elements.city.value });
+const askShipping = () => shippingQuery(place(), method);
+const placeKey = ({ province = "", city = "" }) => (province ? JSON.stringify([province, city]) : "");
+const quoteKey = (items, shipping) => `${cartKey(items)}|${JSON.stringify(shipping)}`;
+const freshQuote = () => (quote && quoteFor === quoteKey(window.Cart.items(), askShipping()) ? quote : null);
 
 /* ---------- quote ---------- */
 async function loadQuote() {
   const items = window.Cart.items();
   if (!items.length) return render();
   const seq = ++quoteSeq;
+  const shipping = askShipping();
   quoteState = "loading";
   render();
   try {
-    const result = await shop.quote(items);
+    const result = await shop.quote(items, shipping);
     if (seq !== quoteSeq) return;
-    useQuote(result);
+    useQuote(result, shipping);
     if (!submitting) {
       submitBtn.dataset.label = "";
       submitBtn.textContent = SUBMIT_LABEL;
@@ -72,7 +85,9 @@ async function loadQuote() {
 }
 
 // quote روی سبد (و کشوی سبد) اعمال می‌شود؛ تعداد کم‌شده هم در سبد ذخیره می‌شود
-function useQuote(result) {
+// shipping: نشانی و روشی که این quote برایش گرفته شد؛ روشی که آن شهر ندارد کنار گذاشته می‌شود
+function useQuote(result, shipping) {
+  if (shipping.city && method === (shipping.shipping_method ?? null)) method = result.shipping?.method ?? null;
   quote = result;
   quoteState = "ok";
   syncing = true; // Cart.sync رویداد baiku:cart می‌دهد؛ این رویداد نباید quote دوباره بخواهد
@@ -81,9 +96,54 @@ function useQuote(result) {
   } finally {
     syncing = false;
   }
-  quoteFor = cartKey(window.Cart.items());
+  quoteCart = cartKey(window.Cart.items());
+  quotePlace = placeKey(shipping);
+  quoteFor = quoteKey(window.Cart.items(), { ...(shipping.city && { province: shipping.province, city: shipping.city }), ...(result.shipping && { shipping_method: result.shipping.method }) });
   render();
 }
+
+/* ---------- روش ارسال ---------- */
+let shippingHtml = null; // آخرین HTML گزینه‌ها؛ تا عوض نشده دوباره ساخته نمی‌شود (تمرکز صفحه‌کلید نپرد)
+
+function renderShipping() {
+  cityHint.classList.toggle("hidden", form.elements.province.value !== "تهران");
+  const asked = askShipping();
+  const options = asked.city && quote && quotePlace === placeKey(asked) ? quote.shippingOptions : null;
+
+  const html = !asked.city
+    ? '<p class="text-xs text-bk-muted leading-6">برای دیدن روش‌های ارسال، استان و شهر را وارد کنید.</p>'
+    : options
+      ? `<div class="grid gap-2">${options
+          .map(
+            (option) => `
+          <label class="flex items-center gap-x-3 border border-bk-line p-3 text-sm cursor-pointer has-checked:border-bk-red has-checked:bg-bk-red/10">
+            <input type="radio" name="shipping" value="${escapeHtml(option.method)}" class="accent-bk-red shrink-0" />
+            <span class="flex-1 font-bold">${escapeHtml(shippingName(option))}</span>
+            <span class="shrink-0 text-bk-muted">${escapeHtml(shippingCost(option.cost))}</span>
+          </label>`
+          )
+          .join("")}</div>
+        ${options.some((option) => option.collect) ? `<p class="text-[11px] text-bk-muted leading-5 mt-2">${COLLECT_NOTE}</p>` : ""}`
+      : `<p class="text-xs text-bk-muted leading-6">${quoteState === "error" ? "روش‌های ارسال از سرور دریافت نشد." : "در حال دریافت روش‌های ارسال…"}</p>`;
+
+  if (html !== shippingHtml) shippingBox.innerHTML = shippingHtml = html;
+  for (const radio of shippingBox.querySelectorAll("input")) radio.checked = radio.value === method;
+}
+
+// استان یا شهر عوض شد: گزینه‌ها و مبلغ برای شهر تازه دوباره گرفته می‌شود
+let placeTimer = null;
+function placeChanged(delay) {
+  render();
+  clearTimeout(placeTimer);
+  if (!freshQuote()) placeTimer = setTimeout(loadQuote, delay);
+}
+
+shippingBox.addEventListener("change", (e) => {
+  if (e.target.name !== "shipping") return;
+  method = e.target.value;
+  clearTimeout(placeTimer);
+  loadQuote();
+});
 
 /* ---------- نمایش ---------- */
 function render() {
@@ -97,19 +157,24 @@ function render() {
   content.classList.toggle("hidden", items.length === 0);
   if (!items.length) return;
 
+  renderShipping();
   const current = freshQuote();
-  const view = cartView(items, current);
+  // تا رسیدن مبلغ شهر یا روش تازه، خلاصه‌ی قبلی کم‌رنگ می‌ماند و ثبت سفارش بسته است
+  const shown = current ?? (quoteState !== "error" && quoteCart === cartKey(items) ? quote : null);
+  const view = cartView(items, shown);
+  summary.classList.toggle("opacity-50", Boolean(shown) && !current);
 
-  if (!current && quoteState === "error") {
+  if (!shown && quoteState === "error") {
     summary.innerHTML = `
       <div role="alert" class="text-sm leading-7 py-4">
         <p class="font-bold mb-2">قیمت و موجودی از سرور دریافت نشد.</p>
         <button type="button" data-retry-quote class="btn-outline h-10 px-4 text-xs">تلاش دوباره</button>
       </div>`;
-  } else if (!current) {
+  } else if (!shown) {
     summary.innerHTML = `<p class="text-sm text-bk-muted py-6" role="status">در حال دریافت قیمت و موجودی فعلی…</p>`;
   } else {
     const money = (n) => `${formatPrice(n)} تومان`;
+    const shipping = shippingLine(view.shipping, view.shippingTotal, "روش ارسال را انتخاب کنید");
     summary.innerHTML = `
       <ul>
         ${view.rows
@@ -129,8 +194,8 @@ function render() {
       </ul>
       <dl class="text-sm space-y-1.5 pt-4 mt-2 border-t border-bk-line">
         <div class="flex justify-between text-bk-muted"><dt>جمع کالاها</dt><dd>${money(view.subtotal)}</dd></div>
-        <div class="flex justify-between text-bk-muted"><dt>هزینه‌ی ارسال</dt><dd>${money(view.shippingTotal)}</dd></div>
-        <div class="flex justify-between font-bold text-base pt-1"><dt>مبلغ قابل پرداخت</dt><dd data-grand-total>${money(view.grandTotal)}</dd></div>
+        <div class="flex justify-between gap-x-3 text-bk-muted"><dt>${escapeHtml(shipping.label)}</dt><dd class="text-left shrink-0">${escapeHtml(shipping.value)}</dd></div>
+        <div class="flex justify-between font-bold text-base pt-1"><dt>${view.shippingTotal === null ? "جمع بدون هزینه‌ی ارسال" : "مبلغ قابل پرداخت"}</dt><dd data-grand-total>${money(view.grandTotal)}</dd></div>
       </dl>
       <p class="text-[11px] text-bk-muted mt-2">${TAX_NOTE}</p>
       ${view.orderable ? "" : '<p class="text-xs font-bold mt-3">هیچ کالای قابل خریدی در سبد نیست.</p>'}`;
@@ -180,10 +245,11 @@ const values = () => Object.fromEntries(new FormData(form).entries());
 function showError(name, message) {
   const field = form.elements[name];
   const err = form.querySelector(`[data-error="${name}"]`);
-  if (!field || !err) return;
+  if (!err) return;
+  err.textContent = message || "";
+  if (!(field instanceof Element)) return; // دکمه‌های روش ارسال یک گروه‌اند
   field.setAttribute("aria-invalid", message ? "true" : "false");
   field.classList.toggle("border-bk-red", Boolean(message));
-  err.textContent = message || "";
 }
 
 function showAlert(message) {
@@ -192,7 +258,12 @@ function showAlert(message) {
 }
 
 // بعد از هر تایپ، خطای همان فیلد پاک شود
-form.addEventListener("input", (e) => e.target.name && showError(e.target.name, ""));
+form.addEventListener("input", (e) => {
+  const { name } = e.target;
+  if (name) showError(name, "");
+  if (name === "province") placeChanged(0);
+  if (name === "city") placeChanged(400);
+});
 
 function setBusy(busy) {
   submitting = busy;
@@ -214,6 +285,10 @@ form.addEventListener("submit", async (e) => {
 
   const current = freshQuote();
   if (!current || !current.orderable) return;
+  if (!current.shipping) {
+    showError("shipping", SHIPPING_REQUIRED);
+    return shippingBox.querySelector("input")?.focus();
+  }
 
   // مهمان: پنجره‌ی ورود؛ فرم دست‌نخورده می‌ماند
   if (authKnown && !authUser) {
@@ -222,6 +297,7 @@ form.addEventListener("submit", async (e) => {
     return;
   }
 
+  const shipping = askShipping();
   const body = orderBody(current, data);
   const key = keys.keyFor(body);
 
@@ -240,12 +316,13 @@ form.addEventListener("submit", async (e) => {
       window.Auth.openLogin();
     }
     if (result.conflict?.quote) {
-      useQuote(result.conflict.quote);
+      useQuote(result.conflict.quote, shipping);
       if (result.conflict.reason === "price_changed") submitBtn.dataset.label = CONFIRM_LABEL;
     }
     showAlert(result.needsLogin ? "" : result.general);
     const firstField = Object.keys(result.fields)[0];
-    if (firstField) form.elements[firstField]?.focus();
+    if (firstField === "shipping") shippingBox.querySelector("input")?.focus();
+    else if (firstField) form.elements[firstField]?.focus();
     else if (!result.needsLogin) alertBox.focus?.();
   } finally {
     setBusy(false);
@@ -276,6 +353,7 @@ function showPlaced(order) {
   mountPayBox(payRoot, { shop, order, onChange: () => location.reload() }).pay();
 }
 
+form.elements.province.insertAdjacentHTML("beforeend", PROVINCES.map((name) => `<option>${name}</option>`).join(""));
 alertBox.setAttribute("tabindex", "-1");
 render();
 loadQuote();

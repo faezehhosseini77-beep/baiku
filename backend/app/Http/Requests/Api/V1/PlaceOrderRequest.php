@@ -3,6 +3,9 @@
 namespace App\Http\Requests\Api\V1;
 
 use App\Enums\PaymentMethod;
+use App\Enums\ShippingMethod;
+use App\Enums\ShippingZone;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -11,8 +14,8 @@ use Illuminate\Validation\Rule;
  *
  * Header: Idempotency-Key (16-64 letters, digits, "-" or "_"; the site sends a UUID).
  * Body: items (as in the cart quote), expected_total (the grand total the customer
- * confirmed), payment_method (only "online": there is no payment on delivery) and the
- * delivery address. Prices are never read from here.
+ * confirmed), payment_method (only "online": there is no payment on delivery), the
+ * delivery address and shipping_method, one of those the city offers. Prices are never read from here.
  * Persian or Arabic digits in the phone and postal code are accepted.
  */
 class PlaceOrderRequest extends FormRequest
@@ -41,6 +44,7 @@ class PlaceOrderRequest extends FormRequest
             'idempotency_key' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]{16,64}$/'],
             'expected_total' => ['required', 'integer', 'min:0', 'max:'.PHP_INT_MAX],
             'payment_method' => ['required', Rule::enum(PaymentMethod::class)],
+            'shipping_method' => ['bail', 'required', Rule::in(array_column(ShippingMethod::cases(), 'value')), $this->offeredInTheCity(...)],
             'recipient_name' => ['required', 'string', 'min:3', 'max:100'],
             'recipient_phone' => ['required', 'string', 'regex:/^09\d{9}$/'],
             'province' => ['required', 'string', 'min:2', 'max:60'],
@@ -62,6 +66,8 @@ class PlaceOrderRequest extends FormRequest
             'idempotency_key.*' => 'شناسهٔ درخواست (Idempotency-Key) معتبر نیست.',
             'expected_total.*' => 'مبلغ تأییدشده معتبر نیست.',
             'payment_method.*' => 'روش پرداخت معتبر نیست.',
+            'shipping_method.required' => 'روش ارسال را انتخاب کنید.',
+            'shipping_method.in' => 'روش ارسال معتبر نیست.',
             'recipient_name.required' => 'نام و نام خانوادگی گیرنده را وارد کنید.',
             'recipient_name.*' => 'نام گیرنده باید بین ۳ تا ۱۰۰ حرف باشد.',
             'recipient_phone.required' => 'شمارهٔ همراه گیرنده را وارد کنید.',
@@ -76,6 +82,18 @@ class PlaceOrderRequest extends FormRequest
             'address_line.*' => 'نشانی باید بین ۱۰ تا ۵۰۰ حرف باشد.',
             'customer_note.*' => 'توضیحات حداکثر ۱۰۰۰ حرف است.',
         ];
+    }
+
+    /** Without a valid address there is nothing to check against; those fields fail on their own. */
+    private function offeredInTheCity(string $attribute, mixed $value, Closure $fail): void
+    {
+        $province = $this->input('province');
+        $city = $this->input('city');
+
+        if (is_string($province) && is_string($city)
+            && ! in_array(ShippingMethod::tryFrom((string) $value), ShippingZone::of($province, $city)->methods(), true)) {
+            $fail('این روش ارسال برای شهر شما نیست؛ یک روش دیگر انتخاب کنید.');
+        }
     }
 
     /**

@@ -34,11 +34,11 @@ class CartQuoteTest extends TestCase
 
     public function test_a_cart_is_priced_with_server_prices_and_shipping_from_settings(): void
     {
-        Setting::put(Setting::SHIPPING_FEE, '85000');
+        Setting::put(Setting::SHIPPING_POST_TEHRAN, '85000');
         $tire = $this->tireVariant(['price' => 1_750_000, 'label' => '90/90-17', 'stock_quantity' => 5]);
         $other = $this->tireVariant(['price' => 2_150_000, 'stock_quantity' => 3]);
 
-        $this->quote([[$tire->id, 2], [$other->id, 1]])
+        $this->quote([[$tire->id, 2], [$other->id, 1]], ['province' => 'تهران', 'city' => 'تهران', 'shipping_method' => 'post'])
             ->assertOk()
             ->assertJsonPath('data.subtotal', 2 * 1_750_000 + 2_150_000)
             ->assertJsonPath('data.shipping_total', 85_000)
@@ -72,7 +72,7 @@ class CartQuoteTest extends TestCase
                             'tire' => ['size', 'width', 'aspect_ratio', 'rim_diameter', 'position', 'position_label', 'tube_type', 'tube_type_label', 'load_index', 'speed_rating']]],
                     ['variant_id', 'status', 'status_label', 'requested_quantity', 'quantity'],
                 ],
-                'subtotal', 'shipping_total', 'discount_total', 'grand_total', 'orderable', 'has_changes',
+                'subtotal', 'shipping_options', 'shipping_method', 'shipping_total', 'discount_total', 'grand_total', 'orderable', 'has_changes',
             ],
         ]);
     }
@@ -164,10 +164,9 @@ class CartQuoteTest extends TestCase
 
     public function test_no_shipping_is_charged_when_nothing_can_be_bought(): void
     {
-        Setting::put(Setting::SHIPPING_FEE, '85000');
         $empty = $this->tireVariant(['stock_quantity' => 0]);
 
-        $this->quote([[$empty->id, 1], [123_456, 1]])
+        $this->quote([[$empty->id, 1], [123_456, 1]], ['province' => 'فارس', 'city' => 'شیراز', 'shipping_method' => 'post'])
             ->assertOk()
             ->assertJsonPath('data.subtotal', 0)
             ->assertJsonPath('data.shipping_total', 0)
@@ -175,11 +174,64 @@ class CartQuoteTest extends TestCase
             ->assertJsonPath('data.orderable', false);
     }
 
-    public function test_shipping_defaults_to_zero(): void
+    public function test_without_a_city_shipping_is_unknown_not_free(): void
     {
         $variant = $this->tireVariant(['price' => 500_000]);
 
-        $this->quote([[$variant->id, 1]])->assertJsonPath('data.shipping_total', 0)->assertJsonPath('data.grand_total', 500_000);
+        foreach ([[], ['province' => 'تهران'], ['city' => 'تهران', 'shipping_method' => 'post'], ['province' => ' ', 'city' => '']] as $shipping) {
+            $this->quote([[$variant->id, 1]], $shipping)
+                ->assertOk()
+                ->assertJsonPath('data.shipping_options', [])
+                ->assertJsonPath('data.shipping_method', null)
+                ->assertJsonPath('data.shipping_total', null)
+                ->assertJsonPath('data.grand_total', 500_000);
+        }
+    }
+
+    public function test_tehran_and_other_cities_get_their_own_methods_and_prices(): void
+    {
+        $variant = $this->tireVariant(['price' => 500_000]);
+        $option = fn (string $method, string $label, bool $collect, int $cost) => compact('method', 'label', 'collect', 'cost');
+
+        $this->quote([[$variant->id, 1]], ['province' => 'تهران', 'city' => 'تهران'])->assertJsonPath('data.shipping_options', [
+            $option('courier', 'پیک فوری', true, 0),
+            $option('post', 'پست پیشتاز', false, 340_000),
+            $option('tipax', 'تیپاکس', true, 0),
+            $option('pickup', 'تحویل حضوری', false, 0),
+        ])->assertJsonPath('data.shipping_total', null);
+
+        $this->quote([[$variant->id, 1]], ['province' => 'فارس', 'city' => 'شیراز'])->assertJsonPath('data.shipping_options', [
+            $option('post', 'پست پیشتاز', false, 390_000),
+            $option('tipax', 'تیپاکس', true, 0),
+        ]);
+    }
+
+    public function test_the_chosen_method_sets_the_total(): void
+    {
+        $variant = $this->tireVariant(['price' => 500_000]);
+
+        foreach ([
+            ['تهران', 'courier', 0], ['تهران', 'post', 340_000], ['تهران', 'tipax', 0], ['تهران', 'pickup', 0],
+            ['شهریار', 'post', 390_000], ['شهریار', 'tipax', 0],
+        ] as [$city, $method, $cost]) {
+            $this->quote([[$variant->id, 1]], ['province' => 'تهران', 'city' => $city, 'shipping_method' => $method])
+                ->assertJsonPath('data.shipping_method', $method)
+                ->assertJsonPath('data.shipping_total', $cost)
+                ->assertJsonPath('data.grand_total', 500_000 + $cost);
+        }
+    }
+
+    public function test_a_method_the_city_does_not_offer_is_dropped(): void
+    {
+        $variant = $this->tireVariant();
+
+        foreach (['courier', 'pickup', 'drone'] as $method) {
+            $this->quote([[$variant->id, 1]], ['province' => 'البرز', 'city' => 'کرج', 'shipping_method' => $method])
+                ->assertOk()
+                ->assertJsonPath('data.shipping_method', null)
+                ->assertJsonPath('data.shipping_total', null);
+        }
+        $this->quote([[$variant->id, 1]], ['province' => ['x'], 'city' => str_repeat('ت', 61)])->assertJsonValidationErrors(['province', 'city']);
     }
 
     public function test_the_main_photo_is_used_when_there_is_one(): void
@@ -287,12 +339,13 @@ class CartQuoteTest extends TestCase
 
     /**
      * @param  list<array{0: int, 1: int}>  $lines
+     * @param  array<string, mixed>  $shipping
      */
-    private function quote(array $lines): TestResponse
+    private function quote(array $lines, array $shipping = []): TestResponse
     {
         $this->app['cache']->store()->flush(); // keep the per-minute limiter out of the way
 
-        return $this->postJson(self::URI, $this->body($lines));
+        return $this->postJson(self::URI, [...$this->body($lines), ...$shipping]);
     }
 
     /**

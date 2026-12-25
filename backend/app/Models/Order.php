@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Support\Formatting\Toman;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -24,6 +25,9 @@ use LogicException;
 #[Fillable([
     'user_id',
     'payment_method',
+    'shipping_method',
+    'shipping_label',
+    'shipping_collect',
     'subtotal',
     'shipping_total',
     'discount_total',
@@ -53,6 +57,7 @@ class Order extends Model
 
     protected $attributes = [
         'status' => 'awaiting_payment',
+        'shipping_collect' => false,
         'shipping_total' => 0,
         'discount_total' => 0,
     ];
@@ -67,6 +72,7 @@ class Order extends Model
         return [
             'status' => OrderStatus::class,
             'payment_method' => PaymentMethod::class,
+            'shipping_collect' => 'boolean',
             'subtotal' => 'integer',
             'shipping_total' => 'integer',
             'discount_total' => 'integer',
@@ -99,6 +105,11 @@ class Order extends Model
 
             if ($order->isDirty('order_number')) {
                 throw new LogicException('An order number never changes.');
+            }
+
+            // A snapshot: new prices or methods in the settings never reach a placed order.
+            if ($order->isDirty(['shipping_method', 'shipping_label', 'shipping_collect', 'shipping_total'])) {
+                throw new LogicException('An order\'s shipping never changes.');
             }
 
             // The hold is fixed when the order is placed; retrying payment never extends it.
@@ -180,6 +191,20 @@ class Order extends Model
     public function successfulPayment(): HasOne
     {
         return $this->hasOne(Payment::class)->where('status', PaymentStatus::Succeeded);
+    }
+
+    /** «تیپاکس (پس‌کرایه)», «پست پیشتاز»; null for an order from before shipping methods. */
+    public function shippingText(): ?string
+    {
+        return $this->shipping_label === null
+            ? null
+            : $this->shipping_label.($this->shipping_collect ? ' (پس‌کرایه)' : '');
+    }
+
+    /** What shipping added to this order; a collect order says so, never just zero. */
+    public function shippingCostText(): string
+    {
+        return Toman::format($this->shipping_total).($this->shipping_collect ? ' (پس‌کرایه)' : '');
     }
 
     /** Unpaid and its stock hold has not run out yet: the customer may still pay. */

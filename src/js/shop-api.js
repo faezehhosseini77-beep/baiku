@@ -9,9 +9,9 @@ import { toOrder, toQuote } from "./api/mappers.js";
 
 export function createShopApi(client) {
   return {
-    // سبد → قیمت، موجودی و جمع‌های سرور
-    async quote(items) {
-      const body = await client.post("/cart/quote", { items: quoteItems(items) });
+    // سبد → قیمت، موجودی و جمع‌های سرور؛ shipping (shippingQuery) گزینه‌های ارسال شهر را هم می‌آورد
+    async quote(items, shipping = {}) {
+      const body = await client.post("/cart/quote", { items: quoteItems(items), ...shipping });
       return toQuote(body.data);
     },
 

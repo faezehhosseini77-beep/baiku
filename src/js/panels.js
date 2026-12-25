@@ -14,6 +14,7 @@
        (منطق سبد در cart-store.js است؛ قیمت، موجودی و جمع‌ها فقط از POST /cart/quote می‌آیند)
 */
 import { formatPrice, escapeHtml } from "./utils.js";
+import { shippingLine } from "./shipping.js";
 import { STORAGE_KEY, addItem, applyQuote, capOf, cartCount, changeQty, droppedNotice, loadCart, quoteItems, removeItem } from "./cart-store.js";
 import { TAX_NOTE, cartView } from "./checkout-state.js";
 import { createShopApi } from "./shop-api.js";
@@ -599,10 +600,11 @@ function render() {
   }
 
   const money = (n) => `${formatPrice(n)} تومان`;
+  const shipping = shippingLine(view.shipping, view.shippingTotal);
   totalsEl.innerHTML = items.length
     ? `
       <div class="flex justify-between text-bk-muted"><dt>جمع کالاها</dt><dd>${money(view.subtotal)}</dd></div>
-      ${view.confirmed ? `<div class="flex justify-between text-bk-muted"><dt>هزینه‌ی ارسال</dt><dd>${money(view.shippingTotal)}</dd></div>` : ""}
+      ${view.confirmed ? `<div class="flex justify-between gap-x-3 text-bk-muted"><dt>${escapeHtml(shipping.label)}</dt><dd class="text-left shrink-0">${escapeHtml(shipping.value)}</dd></div>` : ""}
       <div class="flex justify-between font-bold"><dt>جمع کل</dt><dd data-cart-total>${money(view.grandTotal)}</dd></div>`
     : "";
   renderQuoteState();

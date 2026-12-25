@@ -56,12 +56,13 @@
             </div>
             <div>
               <label for="f-province" class="block text-xs text-bk-muted mb-1.5">استان</label>
-              <input id="f-province" name="province" type="text" autocomplete="address-level1" class="bk-input" />
+              <select id="f-province" name="province" autocomplete="address-level1" class="bk-input"><option value="">انتخاب کنید</option></select>
               <p data-error="province" class="text-xs text-bk-fg font-bold mt-1 min-h-4" aria-live="polite"></p>
             </div>
             <div>
               <label for="f-city" class="block text-xs text-bk-muted mb-1.5">شهر</label>
-              <input id="f-city" name="city" type="text" autocomplete="address-level2" class="bk-input" />
+              <input id="f-city" name="city" type="text" autocomplete="address-level2" aria-describedby="city-hint" class="bk-input" />
+              <p id="city-hint" class="hidden text-[11px] text-bk-muted mt-1">روش‌های ویژه‌ی تهران فقط برای خود شهر «تهران» است.</p>
               <p data-error="city" class="text-xs text-bk-fg font-bold mt-1 min-h-4" aria-live="polite"></p>
             </div>
             <div>
@@ -79,6 +80,11 @@
               <textarea id="f-note" name="note" rows="2" class="bk-input h-auto py-2.5 resize-y"></textarea>
               <p data-error="note" class="text-xs text-bk-fg font-bold mt-1 min-h-4" aria-live="polite"></p>
             </div>
+            <fieldset class="sm:col-span-2 mt-2" aria-describedby="shipping-error">
+              <legend class="font-bold text-sm mb-2">روش ارسال</legend>
+              <div id="shipping-options" aria-live="polite"></div>
+              <p id="shipping-error" data-error="shipping" class="text-xs text-bk-fg font-bold mt-1 min-h-4" aria-live="polite"></p>
+            </fieldset>
             <div class="sm:col-span-2 text-xs leading-6 border border-bk-line bg-bk-bg p-3 mt-2">
               <p class="font-bold">روش پرداخت: پرداخت اینترنتی</p>
               <p class="text-bk-muted">بعد از ثبت سفارش به درگاه بانک می‌روید. کالاها تا پایان مهلت پرداخت برای شما نگه داشته می‌شود؛ اگر پرداخت نشود، سفارش خودکار لغو می‌شود.</p>

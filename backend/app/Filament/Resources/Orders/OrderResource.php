@@ -114,6 +114,11 @@ class OrderResource extends Resource
                     ->label('پرداخت')
                     ->badge()
                     ->state(fn (Order $record) => OrderPaymentState::of($record)),
+                TextColumn::make('shipping_label')
+                    ->label('روش ارسال')
+                    ->state(fn (Order $record) => $record->shippingText())
+                    ->placeholder('—')
+                    ->toggleable(),
                 TextColumn::make('items_count')->label('اقلام')->numeric(),
                 TextColumn::make('grand_total')
                     ->label('مبلغ کل')
@@ -212,6 +217,12 @@ class OrderResource extends Resource
                         TextEntry::make('province')->label('استان'),
                         TextEntry::make('city')->label('شهر'),
                         TextEntry::make('postal_code')->label('کد پستی')->extraAttributes(['dir' => 'ltr']),
+                        TextEntry::make('shipping_label')
+                            ->label('روش ارسال')
+                            ->state(fn (Order $record) => $record->shippingText())
+                            ->weight('bold')
+                            ->placeholder('ثبت نشده (سفارش قدیمی)')
+                            ->helperText(fn (Order $record) => $record->shipping_collect ? 'کرایه در این سفارش حساب نشده است؛ مشتری آن را هنگام تحویل می‌پردازد.' : null),
                         TextEntry::make('address_line')->label('نشانی')->columnSpanFull(),
                         TextEntry::make('customer_note')->label('توضیحات مشتری')->placeholder('—')->columnSpanFull(),
                     ]),
@@ -238,7 +249,7 @@ class OrderResource extends Resource
                     ->description('مبلغ‌ها بدون مالیات است و قابل ویرایش نیست.')
                     ->schema([
                         TextEntry::make('subtotal')->label('جمع کالاها')->formatStateUsing(fn (int $state) => Toman::format($state)),
-                        TextEntry::make('shipping_total')->label('هزینهٔ ارسال')->formatStateUsing(fn (int $state) => Toman::format($state)),
+                        TextEntry::make('shipping_total')->label('هزینهٔ ارسال')->state(fn (Order $record) => $record->shippingCostText()),
                         TextEntry::make('discount_total')->label('تخفیف')->formatStateUsing(fn (int $state) => Toman::format($state)),
                         TextEntry::make('grand_total')->label('مبلغ کل')->weight('bold')->formatStateUsing(fn (int $state) => Toman::format($state)),
                     ]),

@@ -61,6 +61,12 @@
             <div>{{ $order->province }}، {{ $order->city }}</div>
             <div>{{ $order->address_line }}</div>
             <div class="muted">کد پستی: <span class="ltr">{{ $order->postal_code }}</span></div>
+            @if ($order->shippingText())
+                <div>روش ارسال: <strong>{{ $order->shippingText() }}</strong></div>
+                @if ($order->shipping_collect)
+                    <div class="muted">کرایه در این فاکتور حساب نشده است و هنگام تحویل از گیرنده گرفته می‌شود.</div>
+                @endif
+            @endif
         </div>
         <div class="box">
             <h2>پرداخت</h2>
@@ -100,7 +106,7 @@
 
     <table class="totals">
         <tr><td>جمع کالاها</td><td class="num">{{ Toman::format($order->subtotal) }}</td></tr>
-        <tr><td>هزینهٔ ارسال</td><td class="num">{{ Toman::format($order->shipping_total) }}</td></tr>
+        <tr><td>هزینهٔ ارسال</td><td class="num">{{ $order->shippingCostText() }}</td></tr>
         @if ($order->discount_total > 0)
             <tr><td>تخفیف</td><td class="num">{{ Toman::format($order->discount_total) }}</td></tr>
         @endif

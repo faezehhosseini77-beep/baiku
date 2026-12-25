@@ -14,9 +14,11 @@
  */
 
 use App\Enums\PaymentMethod;
+use App\Enums\ShippingMethod;
 use App\Models\User;
 use App\Services\Orders\OrderConflict;
 use App\Services\Orders\OrderPlacer;
+use App\Services\Shipping\ShippingRates;
 use Illuminate\Contracts\Console\Kernel;
 
 $base = dirname(__DIR__, 3);
@@ -39,7 +41,7 @@ if (
 
 $job = json_decode(base64_decode($argv[1] ?? '', true) ?: 'null', true, flags: JSON_THROW_ON_ERROR);
 
-$placer = new class extends OrderPlacer
+$placer = new class(app(ShippingRates::class)) extends OrderPlacer
 {
     public int $holdMs = 0;
 
@@ -79,7 +81,7 @@ try {
         'postal_code' => '1234567890',
         'address_line' => 'نشانی آزمون هم‌زمانی، پلاک ۱',
         'customer_note' => null,
-    ], PaymentMethod::Online);
+    ], PaymentMethod::Online, ShippingMethod::Tipax);
 
     $out += ['result' => $placed->created ? 'created' : 'existing', 'order_number' => $placed->order->order_number];
 } catch (OrderConflict $conflict) {

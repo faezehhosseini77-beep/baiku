@@ -11,8 +11,8 @@ const apiOrder = {
   order_number: "BK-7K3M9QX2TA",
   status: "processing",
   status_label: "در حال پردازش",
-  payment_method: "cash_on_delivery",
-  payment_method_label: "پرداخت در محل یا هماهنگی تلفنی",
+  payment_method: "online",
+  payment_method_label: "پرداخت اینترنتی",
   grand_total: 3_885_000,
   placed_at: "2026-12-19T06:30:00+00:00",
   subtotal: 3_800_000,
@@ -33,7 +33,7 @@ const apiOrder = {
   ],
 };
 
-const listItem = (n, over = {}) => ({ order_number: `BK-00000000${String(n).padStart(2, "0")}`, status: "pending", status_label: "در انتظار تأیید", payment_method: "cash_on_delivery", payment_method_label: "پرداخت در محل یا هماهنگی تلفنی", grand_total: 1000 * n, items_count: n, placed_at: "2026-12-19T06:30:00+00:00", ...over });
+const listItem = (n, over = {}) => ({ order_number: `BK-00000000${String(n).padStart(2, "0")}`, status: "pending", status_label: "در انتظار تأیید", payment_method: "online", payment_method_label: "پرداخت اینترنتی", grand_total: 1000 * n, items_count: n, placed_at: "2026-12-19T06:30:00+00:00", ...over });
 
 test("only a valid order number is read from the address", () => {
   assert.equal(orderFromSearch("?order=BK-7K3M9QX2TA"), "BK-7K3M9QX2TA");
@@ -69,12 +69,21 @@ test("the order detail shows what was bought, at the price paid, with province a
 
   assert.equal(view.number, "BK-7K3M9QX2TA");
   assert.equal(view.statusLabel, "در حال پردازش");
-  assert.equal(view.payment, "پرداخت در محل یا هماهنگی تلفنی");
+  assert.equal(view.payment, "پرداخت اینترنتی");
   assert.match(view.placedAt, /۲۸ آذر ۱۴۰۵/);
   assert.deepEqual(view.rows[0], { name: "لاستیک نام قدیمی", label: "90/90-17", sku: "T-1", specs: ["Pirelli", "90/90-17", "جلو", "تیوبلس", "49P"], unitPrice: 1_900_000, quantity: 2, lineTotal: 3_800_000 });
   assert.deepEqual([view.subtotal, view.shippingTotal, view.discountTotal, view.grandTotal], [3_800_000, 85_000, 0, 3_885_000]);
   assert.deepEqual(view.recipient, { name: "سارا محمدی", phone: "09123456789", place: "تهران، شهریار", address: "خیابان آزادی، پلاک ۱۲", postalCode: "1234567890" });
   assert.equal(view.note, "لطفاً قبل از ارسال تماس بگیرید.\nممنون");
+});
+
+test("a paid order shows when and its tracking code; a failed attempt shows none", () => {
+  const paid = orderDetailView(toOrder({ ...apiOrder, paid_at: "2026-12-19T06:40:00+00:00", last_payment: { status: "succeeded", status_label: "موفق", message: "x", ref_id: "REF-1" } }));
+  assert.match(paid.paidAt, /۲۸ آذر ۱۴۰۵.*۱۰:۱۰/);
+  assert.deepEqual([paid.refId, paid.canPay], ["REF-1", false]);
+
+  const unpaid = orderDetailView(toOrder({ ...apiOrder, status: "awaiting_payment", can_pay: true, paid_at: null, last_payment: { status: "failed", status_label: "ناموفق", message: "x", ref_id: null } }));
+  assert.deepEqual([unpaid.paidAt, unpaid.refId, unpaid.canPay], ["", "", true]);
 });
 
 test("a missing recipient or note does not break the detail", () => {
@@ -86,6 +95,7 @@ test("a missing recipient or note does not break the detail", () => {
 test("status tones and error messages", () => {
   assert.match(statusTone("cancelled"), /bk-red/);
   assert.notEqual(statusTone("pending"), statusTone("cancelled"));
+  assert.notEqual(statusTone("awaiting_payment"), statusTone("pending"), "an unpaid order stands out");
 
   assert.equal(accountError(new ApiError("unauthenticated", "x")).needsLogin, true);
   assert.deepEqual(accountError(new ApiError("not_found", "x")), { message: "این سفارش پیدا نشد یا متعلق به حساب شما نیست.", needsLogin: false, notFound: true });

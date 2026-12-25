@@ -23,7 +23,7 @@
           <div class="flex items-end justify-between gap-4">
             <div>
               <h1 class="font-fa text-3xl sm:text-5xl">تسویه‌حساب</h1>
-              <p class="text-bk-muted text-sm sm:text-base leading-7 sm:leading-8 mt-3 max-w-2xl">اطلاعات ارسال را وارد کنید و خلاصه‌ی سفارش را ببینید. پرداخت در محل یا با هماهنگی تلفنی انجام می‌شود.</p>
+              <p class="text-bk-muted text-sm sm:text-base leading-7 sm:leading-8 mt-3 max-w-2xl">اطلاعات ارسال را وارد کنید و خلاصه‌ی سفارش را ببینید. پرداخت اینترنتی است و بعد از ثبت سفارش به درگاه بانک می‌روید.</p>
             </div>
             <span class="jp-text text-6xl sm:text-8xl text-bk-red/25 leading-none select-none" aria-hidden="true">決</span>
           </div>
@@ -80,12 +80,12 @@
               <p data-error="note" class="text-xs text-bk-fg font-bold mt-1 min-h-4" aria-live="polite"></p>
             </div>
             <div class="sm:col-span-2 text-xs leading-6 border border-bk-line bg-bk-bg p-3 mt-2">
-              <p class="font-bold">روش پرداخت: پرداخت در محل یا هماهنگی تلفنی</p>
-              <p class="text-bk-muted">پرداخت آنلاین هنوز فعال نیست. پس از ثبت، فروشگاه برای هماهنگی با شما تماس می‌گیرد.</p>
+              <p class="font-bold">روش پرداخت: پرداخت اینترنتی</p>
+              <p class="text-bk-muted">بعد از ثبت سفارش به درگاه بانک می‌روید. کالاها تا پایان مهلت پرداخت برای شما نگه داشته می‌شود؛ اگر پرداخت نشود، سفارش خودکار لغو می‌شود.</p>
             </div>
             <p id="checkout-login-hint" class="hidden sm:col-span-2 text-xs leading-6 border border-bk-line bg-bk-bg p-3 mt-3">برای ثبت سفارش باید وارد حساب کاربری شوید. اطلاعات این فرم پاک نمی‌شود.</p>
             <div id="checkout-alert" role="alert" class="hidden sm:col-span-2 text-sm leading-7 font-bold border border-bk-red/60 bg-bk-red/10 p-3 mt-3"></div>
-            <button type="submit" id="checkout-submit" class="sm:col-span-2 btn-primary h-12 text-sm mt-4 disabled:opacity-60 disabled:cursor-wait">ثبت سفارش</button>
+            <button type="submit" id="checkout-submit" class="sm:col-span-2 btn-primary h-12 text-sm mt-4 disabled:opacity-60 disabled:cursor-wait">ثبت سفارش و پرداخت</button>
           </form>
           </div>
           <aside class="bk-card p-4 sm:p-6 lg:sticky lg:top-24" aria-label="خلاصه‌ی سفارش">
@@ -99,12 +99,12 @@
 
         <div id="checkout-done" class="hidden bk-card p-8 text-center max-w-xl mx-auto" tabindex="-1">
           <p class="jp-text text-5xl text-bk-red/40 mb-3" aria-hidden="true">完</p>
-          <h2 class="font-bold text-lg mb-2">سفارش شما ثبت شد</h2>
+          <h2 class="font-bold text-lg mb-2">سفارش شما ثبت شد و در انتظار پرداخت است</h2>
           <p class="text-sm text-bk-muted leading-7 mb-1">شماره‌ی سفارش:</p>
           <p class="text-2xl font-bold ltr-text mb-3" id="order-code"></p>
-          <p class="text-sm text-bk-muted leading-7 mb-5">مبلغ قابل پرداخت: <b class="text-bk-fg" id="order-total"></b> تومان (پرداخت در محل یا هماهنگی تلفنی).<br />
-          این شماره را نگه دارید؛ فروشگاه برای هماهنگی با شما تماس می‌گیرد.</p>
-          <a href="./index.html" class="btn-primary h-11 px-6 text-sm inline-flex">بازگشت به صفحه‌ی اصلی</a>
+          <p class="text-sm text-bk-muted leading-7 mb-5">مبلغ قابل پرداخت: <b class="text-bk-fg" id="order-total"></b> تومان</p>
+          <div id="order-pay" class="mb-5"></div>
+          <a href="./account.html" id="order-link" class="text-sm underline hover:text-bk-red">جزئیات سفارش در حساب کاربری</a>
         </div>
       </section>
     </main>

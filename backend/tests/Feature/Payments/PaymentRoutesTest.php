@@ -134,6 +134,18 @@ class PaymentRoutesTest extends TestCase
         $this->assertSame(PaymentStatus::Failed, $payment->fresh()->status, 'Status=OK from the address changed nothing');
     }
 
+    /** A POST from the bank's site carries no cookies (SameSite=Lax): a new session cookie in the answer would sign the customer out. */
+    public function test_the_callback_never_replaces_the_customers_session(): void
+    {
+        $order = $this->order();
+        $this->pay($order);
+        $token = $order->payments()->sole()->token;
+
+        foreach (['get', 'post'] as $method) {
+            $this->assertSame([], $this->{$method}("/payments/callback/{$token}")->assertStatus(303)->headers->getCookies());
+        }
+    }
+
     public function test_an_unknown_or_malformed_token_is_a_404(): void
     {
         $order = $this->order();
@@ -177,7 +189,7 @@ class PaymentRoutesTest extends TestCase
 
     public function test_the_order_shows_its_payment_state_to_its_owner(): void
     {
-        $this->freezeTime();
+        $this->freezeSecond();
         $order = $this->order();
 
         $this->actingAs($this->customer, 'sanctum')->getJson("/api/v1/orders/{$order->order_number}")
@@ -185,6 +197,7 @@ class PaymentRoutesTest extends TestCase
             ->assertJsonPath('data.status', 'awaiting_payment')
             ->assertJsonPath('data.can_pay', true)
             ->assertJsonPath('data.payment_expires_at', now()->addMinutes(15)->toIso8601String())
+            ->assertJsonPath('data.payment_seconds_left', 900)
             ->assertJsonPath('data.paid_at', null)
             ->assertJsonPath('data.last_payment', null);
 
@@ -207,6 +220,7 @@ class PaymentRoutesTest extends TestCase
             ->assertJsonPath('data.status', 'pending')
             ->assertJsonPath('data.can_pay', false)
             ->assertJsonPath('data.payment_expires_at', null)
+            ->assertJsonPath('data.payment_seconds_left', null)
             ->assertJsonPath('data.paid_at', now()->toIso8601String())
             ->assertJsonPath('data.last_payment.status', 'succeeded')
             ->assertJsonPath('data.last_payment.ref_id', 'REF-42');

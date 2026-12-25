@@ -30,11 +30,11 @@ class SitePagesTest extends TestCase
         $this->get('/product.html')->assertNotFound();
     }
 
-    public function test_the_whitelist_is_the_nine_storefront_pages(): void
+    public function test_the_whitelist_is_the_ten_storefront_pages(): void
     {
         $this->assertSame([
             'index.html', 'tires.html', 'oils.html', 'parts.html', 'accessories.html',
-            'product.html', 'guide.html', 'checkout.html', 'account.html',
+            'product.html', 'guide.html', 'checkout.html', 'account.html', 'payment-result.html',
         ], array_values(array_unique(config('site.pages'))));
     }
 
@@ -53,6 +53,7 @@ class SitePagesTest extends TestCase
             'guide' => ['/guide.html', 'guide.html'],
             'checkout' => ['/checkout.html', 'checkout.html'],
             'account' => ['/account.html?order=BK-0000000000', 'account.html'],
+            'payment result' => ['/payment-result.html?order=BK-0000000000', 'payment-result.html'],
         ];
     }
 
@@ -185,7 +186,7 @@ class SitePagesTest extends TestCase
             $uri = '/'.ltrim(preg_replace_callback('/\{([^}:?]+)[^}]*\}/', function (array $m) use ($route) {
                 $pattern = $route->wheres[$m[1]] ?? null;
 
-                return $pattern === null ? 'x' : collect(['x', str_repeat('a', 40), '1'])->first(fn (string $v) => preg_match('/^'.$pattern.'$/', $v)) ?? 'x';
+                return $pattern === null ? 'x' : collect(['x', str_repeat('a', 40), 'SBX'.str_repeat('a', 32), '1'])->first(fn (string $v) => preg_match('/^'.$pattern.'$/', $v)) ?? 'x';
             }, $route->uri()), '/');
             $matched = Route::getRoutes()->match(Request::create($uri));
 

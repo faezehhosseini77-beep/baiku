@@ -21,6 +21,11 @@ export function createShopApi(client) {
       return toOrder(response.data);
     },
 
+    // شروع پرداخت (مرحله‌ی ۱۰): { url, method, fields } درگاه؛ ۴۰۹ اگر سفارش دیگر قابل پرداخت نیست
+    async pay(number) {
+      return (await client.post(`/orders/${encodeURIComponent(number)}/pay`)).data;
+    },
+
     // سفارش‌های کاربر (صفحه‌ی حساب، ۷-۵)
     async orders(page = 1) {
       const body = await client.get("/orders", page > 1 ? { page } : "");

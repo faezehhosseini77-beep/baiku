@@ -13,7 +13,7 @@ import { toEnglishDigits } from "./utils.js";
 import { toQuote } from "./api/mappers.js";
 import { waitText } from "./auth-state.js";
 
-export const PAYMENT_METHOD = "cash_on_delivery";
+export const PAYMENT_METHOD = "online";
 export const TAX_NOTE = "مبلغ‌ها بدون مالیات است.";
 
 /* ---------- ردیف‌ها و جمع‌ها ---------- */
@@ -227,8 +227,8 @@ export function checkoutErrors(error) {
       result.conflict = { reason, message: error.data?.message ?? error.message, quote };
       result.general =
         reason === "price_changed" && quote
-          ? `مبلغ سفارش تغییر کرد. مبلغ جدید ${Number(quote.grandTotal).toLocaleString("fa-IR")} تومان است. اگر موافقید، دوباره «ثبت سفارش» را بزنید.`
-          : "موجودی یا وضعیت بعضی از کالاهای سبد تغییر کرد. سبد را بررسی کنید و دوباره «ثبت سفارش» را بزنید.";
+          ? `مبلغ سفارش تغییر کرد. مبلغ جدید ${Number(quote.grandTotal).toLocaleString("fa-IR")} تومان است. اگر موافقید، دوباره «ثبت سفارش و پرداخت» را بزنید.`
+          : "موجودی یا وضعیت بعضی از کالاهای سبد تغییر کرد. سبد را بررسی کنید و دوباره «ثبت سفارش و پرداخت» را بزنید.";
       break;
     }
     case "unauthenticated":

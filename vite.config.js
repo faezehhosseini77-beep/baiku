@@ -32,6 +32,7 @@ export default defineConfig({
         product: page('product.html'),
         checkout: page('checkout.html'),
         account: page('account.html'),
+        paymentResult: page('payment-result.html'),
         guide: page('guide.html'),
         parts: page('parts.html'),
         accessories: page('accessories.html'),

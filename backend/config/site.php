@@ -24,6 +24,7 @@ return [
         'guide.html' => 'guide.html',
         'checkout.html' => 'checkout.html',
         'account.html' => 'account.html',
+        'payment-result.html' => 'payment-result.html',
     ],
 
 ];

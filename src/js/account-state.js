@@ -32,6 +32,8 @@ export function statusTone(status) {
   switch (status) {
     case "cancelled":
       return "border-bk-red/60 text-bk-red";
+    case "awaiting_payment":
+      return "border-bk-red bg-bk-red text-white";
     case "delivered":
       return "border-bk-fg/60 text-bk-fg";
     default:
@@ -63,6 +65,9 @@ export function orderDetailView(order) {
     statusLabel: order.statusLabel,
     placedAt: formatOrderDate(order.placedAt, { withTime: true }),
     payment: order.paymentMethodLabel ?? "",
+    paidAt: formatOrderDate(order.paidAt, { withTime: true }),
+    refId: order.lastPayment?.status === "succeeded" ? (order.lastPayment.refId ?? "") : "",
+    canPay: order.canPay,
     rows: order.items.map((item) => ({
       name: item.name,
       label: item.label,

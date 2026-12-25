@@ -32,7 +32,7 @@ class PlaceOrderTest extends TestCase
     public function test_an_order_is_placed_with_server_prices_a_snapshot_and_stock_taken(): void
     {
         $this->freezeTime();
-        Setting::put(Setting::SHIPPING_FEE, '85000');
+        Setting::put(Setting::SHIPPING_POST_TEHRAN, '85000');
         $tire = $this->tireVariant(['price' => 1_750_000, 'stock_quantity' => 5, 'label' => '90/90-17']);
         $oil = $this->oilVariant(['price' => 690_000, 'stock_quantity' => 3]);
         $total = 2 * 1_750_000 + 690_000 + 85_000;
@@ -41,6 +41,7 @@ class PlaceOrderTest extends TestCase
         $response = $this->placeOrder([[$tire->id, 2], [$oil->id, 1]], $total, key: $key, address: [
             'recipient_phone' => '۰۹۱۲ ۳۴۵-۶۷۸۹',
             'postal_code' => '١٢٣٤٥٦٧٨٩٠',
+            'shipping_method' => 'post',
         ]);
 
         $response->assertCreated()
@@ -48,6 +49,7 @@ class PlaceOrderTest extends TestCase
             ->assertJsonPath('data.status_label', 'در انتظار پرداخت')
             ->assertJsonPath('data.payment_method', 'online')
             ->assertJsonPath('data.subtotal', 2 * 1_750_000 + 690_000)
+            ->assertJsonPath('data.shipping', ['method' => 'post', 'label' => 'پست پیشتاز', 'collect' => false])
             ->assertJsonPath('data.shipping_total', 85_000)
             ->assertJsonPath('data.grand_total', $total)
             ->assertJsonPath('data.items_count', 2)
@@ -148,13 +150,51 @@ class PlaceOrderTest extends TestCase
     public function test_a_shipping_fee_change_is_a_price_change_too(): void
     {
         $variant = $this->tireVariant(['price' => 1_000_000]);
-        Setting::put(Setting::SHIPPING_FEE, '50000');
+        $this->placeOrder([[$variant->id, 1]], 1_340_000, address: ['shipping_method' => 'post'])->assertCreated();
+        Setting::put(Setting::SHIPPING_POST_TEHRAN, '50000');
 
-        $this->placeOrder([[$variant->id, 1]], 1_000_000)
+        $this->placeOrder([[$variant->id, 1]], 1_340_000, address: ['shipping_method' => 'post'])
             ->assertStatus(409)
             ->assertJsonPath('reason', 'price_changed')
+            ->assertJsonPath('quote.shipping_method', 'post')
             ->assertJsonPath('quote.shipping_total', 50_000)
             ->assertJsonPath('quote.grand_total', 1_050_000);
+
+        $placed = Order::query()->sole();
+        $this->assertSame([340_000, 1_340_000], [$placed->shipping_total, $placed->grand_total], 'a placed order keeps its shipping');
+    }
+
+    public function test_a_collect_order_adds_nothing_and_is_marked_collect(): void
+    {
+        $variant = $this->tireVariant(['price' => 1_000_000]);
+
+        $this->placeOrder([[$variant->id, 1]], 1_000_000, address: ['shipping_method' => 'courier'])
+            ->assertCreated()
+            ->assertJsonPath('data.shipping', ['method' => 'courier', 'label' => 'پیک فوری', 'collect' => true])
+            ->assertJsonPath('data.shipping_total', 0)
+            ->assertJsonPath('data.grand_total', 1_000_000);
+
+        $order = Order::query()->sole();
+        $this->assertSame(['courier', 'پیک فوری', true], [$order->shipping_method, $order->shipping_label, $order->shipping_collect]);
+    }
+
+    public function test_the_city_decides_the_price_and_the_allowed_methods(): void
+    {
+        $variant = $this->tireVariant(['price' => 1_000_000]);
+        $shiraz = ['province' => 'فارس', 'city' => 'شیراز'];
+
+        foreach (['courier', 'pickup'] as $method) {
+            $this->placeOrder([[$variant->id, 1]], 1_000_000, address: [...$shiraz, 'shipping_method' => $method])
+                ->assertStatus(422)
+                ->assertJsonPath('errors.shipping_method.0', 'این روش ارسال برای شهر شما نیست؛ یک روش دیگر انتخاب کنید.');
+        }
+        $this->assertNothingWritten($variant, 10);
+
+        // the Tehran price is not enough for Shiraz
+        $this->placeOrder([[$variant->id, 1]], 1_340_000, address: [...$shiraz, 'shipping_method' => 'post'])
+            ->assertStatus(409)
+            ->assertJsonPath('quote.grand_total', 1_390_000);
+        $this->placeOrder([[$variant->id, 1]], 1_390_000, address: [...$shiraz, 'shipping_method' => 'post'])->assertCreated();
     }
 
     public function test_prices_from_the_browser_are_never_used(): void
@@ -248,6 +288,9 @@ class PlaceOrderTest extends TestCase
             'negative total' => [[...$good, 'expected_total' => -1], [], 'expected_total'],
             'unknown payment' => [[...$good, 'payment_method' => 'card'], [], 'payment_method'],
             'cash on delivery is gone' => [[...$good, 'payment_method' => 'cash_on_delivery'], [], 'payment_method'],
+            'no shipping method' => [array_diff_key($good, ['shipping_method' => 1]), [], 'shipping_method'],
+            'unknown shipping method' => [[...$good, 'shipping_method' => 'drone'], [], 'shipping_method'],
+            'shipping method not a string' => [[...$good, 'shipping_method' => ['post']], [], 'shipping_method'],
             'no payment method' => [[...$good, 'payment_method' => null], [], 'payment_method'],
             'short name' => [[...$good, 'recipient_name' => 'ab'], [], 'recipient_name'],
             'bad phone' => [[...$good, 'recipient_phone' => '0912345'], [], 'recipient_phone'],
@@ -321,6 +364,7 @@ class PlaceOrderTest extends TestCase
             'items' => array_map(fn (array $line) => ['variant_id' => $line[0], 'quantity' => $line[1]], $lines),
             'expected_total' => $expectedTotal,
             'payment_method' => 'online',
+            'shipping_method' => 'tipax', // adds nothing, so the totals here are the items'
             'recipient_name' => 'سارا محمدی',
             'recipient_phone' => '09123456789',
             'province' => 'تهران',

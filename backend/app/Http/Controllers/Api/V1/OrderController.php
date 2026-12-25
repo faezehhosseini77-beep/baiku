@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\PaymentMethod;
+use App\Enums\ShippingMethod;
+use App\Enums\ShippingZone;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\OrderIndexRequest;
 use App\Http\Requests\Api\V1\OrderShowRequest;
@@ -30,21 +32,27 @@ class OrderController extends Controller
     {
         Gate::authorize('create', Order::class);
 
+        $address = $request->address();
+        $shippingMethod = $request->enum('shipping_method', ShippingMethod::class);
+
         try {
             $placed = $placer->place(
                 $request->user(),
                 $request->validated('idempotency_key'),
                 $request->lines(),
                 (int) $request->validated('expected_total'),
-                $request->address(),
+                $address,
                 $request->enum('payment_method', PaymentMethod::class),
+                $shippingMethod,
             );
         } catch (OrderConflict $conflict) {
             // Priced again after the rollback, from committed data: what the cart should show now.
             return response()->json([
                 'message' => $conflict->getMessage(),
                 'reason' => $conflict->reason,
-                'quote' => CartQuoteResource::make($quoter->quote($request->lines()))->resolve($request),
+                'quote' => CartQuoteResource::make(
+                    $quoter->quote($request->lines(), ShippingZone::of($address['province'], $address['city']), $shippingMethod),
+                )->resolve($request),
             ], 409);
         }
 

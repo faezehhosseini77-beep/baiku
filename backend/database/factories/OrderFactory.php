@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\PaymentMethod;
+use App\Enums\ShippingMethod;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\ProductVariant;
@@ -44,6 +45,16 @@ class OrderFactory extends Factory
             'idempotency_key' => (string) Str::uuid(),
             'payment_expires_at' => fn () => now()->addMinutes((int) config('payment.hold_minutes')),
         ];
+    }
+
+    /** With a chosen shipping method; without this an order is like one from before methods. */
+    public function shippedBy(ShippingMethod $method): static
+    {
+        return $this->state(fn () => [
+            'shipping_method' => $method->value,
+            'shipping_label' => $method->label(),
+            'shipping_collect' => $method->isCollect(),
+        ]);
     }
 
     /** Paid (pending, waiting for the shop), as after a verified payment. */

@@ -24,6 +24,12 @@ class OrderResource extends OrderListResource
         return [
             ...parent::toArray($request),
             'subtotal' => $this->subtotal,
+            // null for an order from before shipping methods
+            'shipping' => $this->shipping_method === null ? null : [
+                'method' => $this->shipping_method,
+                'label' => $this->shipping_label,
+                'collect' => $this->shipping_collect,
+            ],
             'shipping_total' => $this->shipping_total,
             'discount_total' => $this->discount_total,
             'recipient' => [

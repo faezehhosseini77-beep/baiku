@@ -4,6 +4,8 @@ namespace Tests\Feature\Orders;
 
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Enums\ShippingMethod;
+use App\Enums\ShippingZone;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
@@ -117,26 +119,49 @@ class OrderModelTest extends TestCase
         $this->assertSame(['size' => '90/90-17', 'position' => 'front'], $item->fresh()->specs_snapshot);
     }
 
-    public function test_shipping_fee_defaults_to_zero_and_reads_the_admin_value(): void
+    public function test_shipping_prices_have_defaults_and_read_the_admin_value(): void
     {
-        $this->assertSame(0, Setting::shippingFee(), 'D12: 0 until the admin sets it');
+        $this->assertSame([340_000, 390_000], [Setting::amount(Setting::SHIPPING_POST_TEHRAN), Setting::amount(Setting::SHIPPING_POST_OTHER)]);
 
-        Setting::put(Setting::SHIPPING_FEE, '85000');
-        $this->assertSame(85_000, Setting::shippingFee());
-
-        Setting::put(Setting::SHIPPING_FEE, '120000');
-        $this->assertSame(120_000, Setting::shippingFee());
+        Setting::put(Setting::SHIPPING_POST_TEHRAN, '85000');
+        Setting::put(Setting::SHIPPING_POST_TEHRAN, '0');
+        $this->assertSame([0, 390_000], [Setting::amount(Setting::SHIPPING_POST_TEHRAN), Setting::amount(Setting::SHIPPING_POST_OTHER)]);
         $this->assertSame(1, Setting::query()->count(), 'updated in place');
     }
 
-    public function test_a_broken_shipping_fee_falls_back_to_the_default(): void
+    public function test_a_broken_shipping_price_falls_back_to_the_default(): void
     {
-        foreach (['-5000', '12.5', 'abc', '', '1e9', ' 100', '9999999999999'] as $bad) {
-            Setting::put(Setting::SHIPPING_FEE, $bad);
-            $this->assertSame(0, Setting::shippingFee(), var_export($bad, true));
+        foreach (['-5000', '12.5', 'abc', '', '1e9', ' 100', '9999999999999', null] as $bad) {
+            Setting::put(Setting::SHIPPING_POST_TEHRAN, $bad);
+            $this->assertSame(340_000, Setting::amount(Setting::SHIPPING_POST_TEHRAN), var_export($bad, true));
+        }
+    }
+
+    public function test_the_shipping_of_a_placed_order_never_changes(): void
+    {
+        $order = Order::factory()->shippedBy(ShippingMethod::Tipax)->create();
+        $this->assertSame(['تیپاکس (پس‌کرایه)', '۰ تومان (پس‌کرایه)'], [$order->shippingText(), $order->shippingCostText()]);
+
+        foreach (['shipping_method' => 'post', 'shipping_label' => 'x', 'shipping_collect' => false, 'shipping_total' => 5] as $column => $value) {
+            try {
+                $order->fresh()->update([$column => $value]);
+                $this->fail("{$column} was changed");
+            } catch (LogicException $e) {
+                $this->assertStringContainsString('shipping', $e->getMessage());
+            }
         }
 
-        Setting::put(Setting::SHIPPING_FEE, null);
-        $this->assertSame(0, Setting::shippingFee());
+        $old = Order::factory()->create();
+        $this->assertSame([null, '۰ تومان'], [$old->shippingText(), $old->shippingCostText()], 'an order from before shipping methods');
+    }
+
+    public function test_only_the_city_of_tehran_is_in_the_tehran_zone(): void
+    {
+        foreach ([['تهران', 'تهران'], ['استان تهران', 'شهر تهران'], [' تهران ', 'تهران، منطقه ۵'], ['تهران', "\u{200F}تهران\u{200C}"], ['تهران', 'تهران-ونک']] as [$province, $city]) {
+            $this->assertSame(ShippingZone::Tehran, ShippingZone::of($province, $city), "{$province} / {$city}");
+        }
+        foreach ([['تهران', 'شهریار'], ['تهران', 'ری'], ['فارس', 'شیراز'], ['فارس', 'تهران'], ['البرز', 'کرج تهران'], ['', ''], ['تهران', '۱۲۳']] as [$province, $city]) {
+            $this->assertSame(ShippingZone::Other, ShippingZone::of($province, $city), "{$province} / {$city}");
+        }
     }
 }

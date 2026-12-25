@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Enums\OrderPaymentState;
 use App\Enums\OrderStatus;
+use App\Enums\ShippingMethod;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Filament\Resources\Orders\Pages\ListOrders;
 use App\Filament\Resources\Orders\Pages\ViewOrder;
@@ -447,6 +448,26 @@ class OrderAdminTest extends TestCase
         $print('awaiting')->assertSee('هنوز پرداخت نشده است؛ آماده یا ارسال نشود')->assertDontSee('کد پیگیری');
         $print('refund_due')->assertSee('لغو شده است؛ ارسال نشود');
         $print('unpaid')->assertSee('لغو شده است؛ ارسال نشود')->assertDontSee('زمان پرداخت');
+    }
+
+    public function test_the_list_the_order_and_the_print_page_show_the_shipping_method(): void
+    {
+        $this->actingAs(User::factory()->staff()->create());
+        $lines = [[$this->variant, 1]];
+        $collect = Order::factory()->withLines($lines)->shippedBy(ShippingMethod::Tipax)->create();
+        $post = Order::factory()->withLines($lines, shipping: 340_000)->shippedBy(ShippingMethod::Post)->create();
+        $old = Order::factory()->withLines($lines, shipping: 85_000)->create();
+
+        $this->get('/admin/orders')->assertOk()->assertSee('تیپاکس (پس‌کرایه)')->assertSee('پست پیشتاز');
+
+        foreach (['', '/print'] as $page) {
+            $this->get("/admin/orders/{$collect->order_number}{$page}")->assertOk()
+                ->assertSee('تیپاکس (پس‌کرایه)')->assertSee('۰ تومان (پس‌کرایه)')->assertDontSee('رایگان');
+            $this->get("/admin/orders/{$post->order_number}{$page}")->assertOk()
+                ->assertSee('پست پیشتاز')->assertSee('۳۴۰٬۰۰۰ تومان')->assertDontSee('پس‌کرایه');
+            $this->get("/admin/orders/{$old->order_number}{$page}")->assertOk()
+                ->assertSee('۸۵٬۰۰۰ تومان')->assertDontSee('پس‌کرایه')->assertDontSee('پست پیشتاز');
+        }
     }
 
     public function test_every_failure_reason_the_code_writes_has_a_persian_text(): void

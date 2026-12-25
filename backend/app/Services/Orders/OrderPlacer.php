@@ -4,16 +4,19 @@ namespace App\Services\Orders;
 
 use App\Enums\CartLineStatus;
 use App\Enums\PaymentMethod;
+use App\Enums\ShippingMethod;
+use App\Enums\ShippingZone;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductVariant;
-use App\Models\Setting;
 use App\Models\User;
 use App\Services\Cart\CartQuote;
 use App\Services\Cart\QuoteLine;
+use App\Services\Shipping\ShippingRates;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 /**
  * Checkout (architecture B-6-3), in one transaction:
@@ -24,6 +27,7 @@ use Illuminate\Support\Facades\DB;
  * 3. Availability, stock and prices are checked again on the locked rows with the same
  *    rules as the cart quote: any line that is not "ok" stops checkout (cart_changed).
  * 4. The server total is compared with the total the customer confirmed (price_changed).
+ *    The shipping method is priced again too, for the zone of the address.
  * 5. Stock is taken only "where stock_quantity >= quantity", so it can never go below
  *    zero even if the lock were missing; sales_count goes up; the order and its
  *    snapshot lines are written.
@@ -35,6 +39,8 @@ use Illuminate\Support\Facades\DB;
  */
 class OrderPlacer
 {
+    public function __construct(private readonly ShippingRates $rates) {}
+
     /**
      * @param  list<array{variant_id: int, quantity: int}>  $lines
      * @param  array{recipient_name: string, recipient_phone: string, province: string, city: string, postal_code: string, address_line: string, customer_note: ?string}  $address
@@ -48,13 +54,14 @@ class OrderPlacer
         int $expectedTotal,
         array $address,
         PaymentMethod $paymentMethod,
+        ShippingMethod $shippingMethod,
     ): PlacedOrder {
         if ($existing = $this->existing($user, $idempotencyKey)) {
             return new PlacedOrder($existing, false);
         }
 
         try {
-            $order = DB::transaction(fn () => $this->create($user, $idempotencyKey, $lines, $expectedTotal, $address, $paymentMethod));
+            $order = DB::transaction(fn () => $this->create($user, $idempotencyKey, $lines, $expectedTotal, $address, $paymentMethod, $shippingMethod));
         } catch (UniqueConstraintViolationException $e) {
             // The same key arrived twice at once and the other request won.
             $existing = $this->existing($user, $idempotencyKey);
@@ -83,7 +90,7 @@ class OrderPlacer
      * @param  list<array{variant_id: int, quantity: int}>  $lines
      * @param  array<string, ?string>  $address
      */
-    private function create(User $user, string $idempotencyKey, array $lines, int $expectedTotal, array $address, PaymentMethod $paymentMethod): Order
+    private function create(User $user, string $idempotencyKey, array $lines, int $expectedTotal, array $address, PaymentMethod $paymentMethod, ShippingMethod $shippingMethod): Order
     {
         $ids = array_map(fn (array $line) => $line['variant_id'], $lines);
         sort($ids);
@@ -101,13 +108,18 @@ class OrderPlacer
 
         $locked->load(['product.category', 'product.brand', 'product.oilSpec', 'tireSpec', 'oilVariantSpec']);
 
+        $options = $this->rates->options(ShippingZone::of($address['province'], $address['city']));
+        $shipping = ShippingRates::pick($options, $shippingMethod)
+            ?? throw new InvalidArgumentException('This shipping method is not offered for the address.');
+
         $quote = new CartQuote(
             array_map(fn (array $line) => QuoteLine::for(
                 $line['variant_id'],
                 $line['quantity'],
                 in_array($line['variant_id'], $buyableIds, true) ? $locked->get($line['variant_id']) : null,
             ), $lines),
-            Setting::shippingFee(),
+            $options,
+            $shipping,
         );
 
         foreach ($quote->lines as $line) {
@@ -126,6 +138,9 @@ class OrderPlacer
             ...$address,
             'user_id' => $user->id,
             'payment_method' => $paymentMethod,
+            'shipping_method' => $shippingMethod->value,
+            'shipping_label' => $shippingMethod->label(),
+            'shipping_collect' => $shippingMethod->isCollect(),
             'subtotal' => $quote->subtotal(),
             'shipping_total' => $quote->shippingTotal(),
             'discount_total' => $quote->discountTotal(),

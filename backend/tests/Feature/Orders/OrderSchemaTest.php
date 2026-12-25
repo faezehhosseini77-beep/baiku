@@ -33,6 +33,7 @@ class OrderSchemaTest extends TestCase
     {
         $this->assertTrue(Schema::hasColumns('orders', [
             'id', 'order_number', 'user_id', 'status', 'payment_method',
+            'shipping_method', 'shipping_label', 'shipping_collect',
             'subtotal', 'shipping_total', 'discount_total', 'grand_total',
             'recipient_name', 'recipient_phone', 'province', 'city', 'postal_code', 'address_line', 'customer_note',
             'idempotency_key', 'placed_at', 'payment_expires_at', 'paid_at', 'created_at', 'updated_at',

@@ -5,6 +5,7 @@ namespace App\Http\Resources\Cart;
 use App\Http\Resources\Catalog\VariantResource;
 use App\Services\Cart\CartQuote;
 use App\Services\Cart\QuoteLine;
+use App\Services\Shipping\ShippingOption;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -12,6 +13,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * The priced cart. Every amount is the server's; the cart and checkout pages show only this.
  * An unavailable line carries no product data; others carry what the cart needs to draw
  * itself (name, photo, label, specs) and, like the catalog, max_orderable instead of stock.
+ * shipping_total is null until a method is chosen; shipping_options needs the province and city.
  *
  * @property-read CartQuote $resource
  */
@@ -27,6 +29,13 @@ class CartQuoteResource extends JsonResource
         return [
             'items' => array_map(fn (QuoteLine $line) => $this->line($line, $request), $quote->lines),
             'subtotal' => $quote->subtotal(),
+            'shipping_options' => array_map(fn (ShippingOption $option) => [
+                'method' => $option->method->value,
+                'label' => $option->method->label(),
+                'collect' => $option->method->isCollect(),
+                'cost' => $option->cost,
+            ], $quote->shippingOptions),
+            'shipping_method' => $quote->shipping?->method->value,
             'shipping_total' => $quote->shippingTotal(),
             'discount_total' => $quote->discountTotal(),
             'grand_total' => $quote->grandTotal(),

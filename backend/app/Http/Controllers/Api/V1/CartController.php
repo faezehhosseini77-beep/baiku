@@ -15,6 +15,6 @@ class CartController extends Controller
      */
     public function quote(CartQuoteRequest $request, CartQuoter $quoter): CartQuoteResource
     {
-        return CartQuoteResource::make($quoter->quote($request->lines()));
+        return CartQuoteResource::make($quoter->quote($request->lines(), $request->zone(), $request->shippingMethod()));
     }
 }

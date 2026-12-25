@@ -11,11 +11,15 @@ use Illuminate\Database\Eloquent\Model;
 #[Fillable(['key', 'value'])]
 class Setting extends Model
 {
-    public const SHIPPING_FEE = 'shipping_fee';
+    /** پست پیشتاز to the city of Tehran, in toman. */
+    public const SHIPPING_POST_TEHRAN = 'shipping_post_tehran';
 
-    /** D12: a fixed shipping fee in toman, 0 until the admin sets one. */
+    /** پست پیشتاز to every other city, in toman. */
+    public const SHIPPING_POST_OTHER = 'shipping_post_other';
+
     public const DEFAULTS = [
-        self::SHIPPING_FEE => '0',
+        self::SHIPPING_POST_TEHRAN => '340000',
+        self::SHIPPING_POST_OTHER => '390000',
     ];
 
     public static function value(string $key): ?string
@@ -29,15 +33,15 @@ class Setting extends Model
     }
 
     /**
-     * The fixed shipping fee in toman. A stored value that is not a whole, non-negative number
-     * falls back to the default instead of reaching an order total.
+     * An amount in toman. A stored value that is not a whole, non-negative number falls back
+     * to the default instead of reaching an order total.
      */
-    public static function shippingFee(): int
+    public static function amount(string $key): int
     {
-        $value = static::value(self::SHIPPING_FEE);
+        $value = static::value($key);
 
         return is_string($value) && preg_match('/^\d{1,12}$/', $value) === 1
             ? (int) $value
-            : (int) self::DEFAULTS[self::SHIPPING_FEE];
+            : (int) self::DEFAULTS[$key];
     }
 }

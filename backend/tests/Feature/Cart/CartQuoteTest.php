@@ -147,7 +147,8 @@ class CartQuoteTest extends TestCase
 
     public function test_exact_stock_is_never_shown_and_the_cap_is_ten(): void
     {
-        $plenty = $this->tireVariant(['stock_quantity' => 437]);
+        // A fixed price, and a stock number no id, price or total in the answer can contain.
+        $plenty = $this->tireVariant(['price' => 1_000_000, 'stock_quantity' => 987_654]);
 
         $response = $this->quote([[$plenty->id, 25]])
             ->assertOk()
@@ -155,7 +156,7 @@ class CartQuoteTest extends TestCase
             ->assertJsonPath('data.items.0.quantity', 10)
             ->assertJsonPath('data.items.0.variant.max_orderable', 10);
 
-        $this->assertStringNotContainsString('437', $response->getContent());
+        $this->assertStringNotContainsString('987654', $response->getContent());
         $this->assertStringNotContainsString('stock_quantity', $response->getContent());
 
         $this->quote([[$plenty->id, 10]])->assertJsonPath('data.items.0.status', 'ok');

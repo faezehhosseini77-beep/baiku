@@ -83,7 +83,7 @@ class CategoryService
 
         Validator::make($data, [
             'name' => [$required, 'string', 'max:255'],
-            'slug' => [$required, 'string', 'max:255', 'alpha_dash', Rule::unique('categories', 'slug')->ignore($category?->id)],
+            'slug' => [$required, 'string', 'max:255', 'alpha_dash:ascii', Rule::unique('categories', 'slug')->ignore($category?->id)],
             'parent_id' => ['sometimes', 'nullable', 'integer'],
             'kind' => ['sometimes', 'nullable', Rule::enum(CategoryKind::class)],
             'sort_order' => ['sometimes', 'integer', 'min:0'],

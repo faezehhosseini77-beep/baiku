@@ -184,7 +184,7 @@ class ProductWriter
             'category_id' => [$required, 'integer', Rule::exists('categories', 'id')],
             'brand_id' => ['sometimes', 'nullable', 'integer', Rule::exists('brands', 'id')],
             'name' => [$required, 'string', 'max:255'],
-            'slug' => [$required, 'string', 'max:255', 'alpha_dash', Rule::unique('products', 'slug')->ignore($product?->id)],
+            'slug' => [$required, 'string', 'max:255', 'alpha_dash:ascii', Rule::unique('products', 'slug')->ignore($product?->id)],
             'description' => ['sometimes', 'nullable', 'string'],
             'specs' => ['sometimes', 'nullable', 'array'],
             'specs.*.label' => ['required', 'string', 'max:100'],

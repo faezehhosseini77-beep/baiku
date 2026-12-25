@@ -4,7 +4,7 @@ import { bikes } from "../data/bikes.js"; // سازگاری تأییدشده ه�
 import { fetchProduct, fetchProducts } from "./api.js";
 import { page } from "./links.js";
 import { productCard, attachCardEvents, getSpec } from "./product-card.js";
-import { SPEC_ROWS, specHtml } from "./specs.js";
+import { specTableHtml } from "./specs.js";
 import { cartLine } from "./cart-store.js";
 import { clampQty, galleryImages, pickVariant, showCompareAt, slugFromUrl, stepImage, variantIdFromUrl, withVariant } from "./product-state.js";
 import { mountLoader, skeletonLines } from "./ui/states.js";
@@ -124,12 +124,6 @@ function start(product) {
       <p class="text-xs text-bk-muted min-h-5" aria-live="polite" data-p-note>${escapeHtml(note || (canBuy && atCap && qty > 1 ? "بیشتر از این تعداد قابل سفارش نیست." : ""))}</p>`;
   }
 
-  function specRowsHtml() {
-    return (SPEC_ROWS[p.category] ?? [])
-      .map((row) => `<tr class="border-b border-bk-line last:border-0"><th scope="row" class="text-right font-normal text-bk-muted py-3 w-2/5">${row.label}</th><td class="py-3 font-bold">${specHtml(row, p)}</td></tr>`)
-      .join("");
-  }
-
   /* ---------- گالری: عکس‌ها به ترتیب پنل (اولی = اصلی)، یا عکس نمونه ---------- */
   const images = galleryImages(product);
   let imageIndex = 0;
@@ -211,7 +205,7 @@ function start(product) {
     <section class="max-w-350 mx-auto px-4 sm:px-6 lg:px-8 pb-10 grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
       <div class="bk-card p-4 sm:p-6">
         <h2 class="font-fa mb-4 flex items-center gap-x-3"><span class="speed-stripes" aria-hidden="true"></span>مشخصات فنی</h2>
-        <table class="w-full text-sm"><tbody id="spec-rows">${specRowsHtml()}</tbody></table>
+        <table class="w-full text-sm"><tbody id="spec-rows">${specTableHtml(p)}</tbody></table>
         <p class="text-[11px] text-bk-muted mt-3">مقدارهای «ثبت نشده» هنوز از منبع معتبر تأیید نشده‌اند و عمداً خالی مانده‌اند.</p>
       </div>
 
@@ -250,7 +244,7 @@ function start(product) {
     const params = new URLSearchParams(location.search);
     params.set("variant", String(variant.variantId));
     history.replaceState(null, "", `${location.pathname}?${params}`);
-    $("spec-rows").innerHTML = specRowsHtml();
+    $("spec-rows").innerHTML = specTableHtml(p);
     $("compatibility").innerHTML = compatibilityHtml();
     root.querySelector("[data-p-spec]").textContent = getSpec(p);
     renderBuyBox();

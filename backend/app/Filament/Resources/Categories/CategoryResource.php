@@ -63,7 +63,7 @@ class CategoryResource extends Resource
                     ->helperText('در آدرس صفحه دیده می‌شود: فقط حروف انگلیسی کوچک، عدد و خط تیره، مثل tires.')
                     ->required()
                     ->maxLength(255)
-                    ->alphaDash()
+                    ->rule('alpha_dash:ascii') // without ascii, Persian letters pass too
                     ->unique(ignoreRecord: true),
                 Select::make('parent_id')
                     ->label('دستهٔ والد')

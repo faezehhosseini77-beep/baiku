@@ -64,7 +64,7 @@ class BrandResource extends Resource
                     ->helperText('فقط حروف انگلیسی کوچک، عدد و خط تیره، مثل michelin.')
                     ->required()
                     ->maxLength(255)
-                    ->alphaDash()
+                    ->rule('alpha_dash:ascii') // without ascii, Persian letters pass too
                     ->unique(ignoreRecord: true),
                 Toggle::make('is_active')
                     ->label('فعال')

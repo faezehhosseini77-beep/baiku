@@ -38,6 +38,25 @@ export const specText = (row, p) => {
   return v === null || v === undefined || v === "" ? NOT_SET : String(v);
 };
 
+/*
+  «مشخصات نمایشی» که در پنل برای هر محصول نوشته می‌شود: [{ label, value }].
+  فقط ردیف‌های کامل؛ متن‌ها هنگام ساخت HTML امن می‌شوند.
+*/
+export const customSpecs = (p) =>
+  (Array.isArray(p.specs) ? p.specs : [])
+    .map((row) => ({ label: String(row?.label ?? "").trim(), value: String(row?.value ?? "").trim() }))
+    .filter((row) => row.label && row.value);
+
+// همه‌ی ردیف‌های جدول صفحه‌ی محصول: اول مشخصات ثابت همان نوع کالا، بعد مشخصات نمایشی پنل
+export function specTableHtml(p) {
+  const row = (label, value) =>
+    `<tr class="border-b border-bk-line last:border-0"><th scope="row" class="text-right font-normal text-bk-muted py-3 pl-3 w-2/5 wrap-anywhere">${label}</th><td class="py-3 font-bold wrap-anywhere">${value}</td></tr>`;
+  return [
+    ...(SPEC_ROWS[p.category] ?? []).map((spec) => row(spec.label, specHtml(spec, p))),
+    ...customSpecs(p).map((spec) => row(escapeHtml(spec.label), `<bdi>${escapeHtml(spec.value)}</bdi>`)),
+  ].join("");
+}
+
 // مقدار یک ردیف به‌صورت HTML امن
 export function specHtml(row, p) {
   const text = specText(row, p);

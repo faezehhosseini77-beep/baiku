@@ -47,7 +47,7 @@ class BrandService
 
         Validator::make($data, [
             'name' => [$required, 'string', 'max:255'],
-            'slug' => [$required, 'string', 'max:255', 'alpha_dash', Rule::unique('brands', 'slug')->ignore($brand?->id)],
+            'slug' => [$required, 'string', 'max:255', 'alpha_dash:ascii', Rule::unique('brands', 'slug')->ignore($brand?->id)],
             'is_active' => ['sometimes', 'boolean'],
         ])->validate();
     }

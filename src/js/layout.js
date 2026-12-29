@@ -6,6 +6,7 @@
 */
 
 import { page, pageName } from "./links.js";
+import { ENAMAD_HTML, STORE } from "./store-info.js";
 
 // گزینه‌های منوی «دسته‌بندی محصولات» (هر کدام یک صفحه‌ی واقعی دارند)
 export const CATEGORIES = [
@@ -59,8 +60,8 @@ const header = `
     <nav class="hidden lg:flex items-center gap-x-10" aria-label="منوی اصلی">
       ${navLink(page("index.html"), "خانه", current === "index.html")}
       ${dropdown()}
-      ${navLink(page("index.html#about"), "درباره BAIKU", false)}
-      ${navLink("#contact", "تماس با ما", false)}
+      ${navLink(page("about.html"), "درباره BAIKU", current === "about.html")}
+      ${navLink(page("contact.html"), "تماس با ما", current === "contact.html")}
     </nav>
 
     <div class="flex items-center gap-x-1 sm:gap-x-2">
@@ -110,25 +111,21 @@ const header = `
     <div class="flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-y-1">
       <a href="${page("index.html")}" class="py-3 text-sm font-bold border-b border-bk-line ${current === "index.html" ? "underline decoration-bk-red decoration-2 underline-offset-8" : ""}">خانه</a>
       <div class="py-3 border-b border-bk-line">${dropdown()}</div>
-      <a href="${page("index.html#about")}" class="py-3 text-sm font-bold border-b border-bk-line">درباره BAIKU</a>
-      <a href="#contact" class="py-3 text-sm font-bold">تماس با ما</a>
+      <a href="${page("about.html")}" class="py-3 text-sm font-bold border-b border-bk-line ${current === "about.html" ? "underline decoration-bk-red decoration-2 underline-offset-8" : ""}">درباره BAIKU</a>
+      <a href="${page("contact.html")}" class="py-3 text-sm font-bold ${current === "contact.html" ? "underline decoration-bk-red decoration-2 underline-offset-8" : ""}">تماس با ما</a>
     </div>
   </nav>`;
 
 const link = "hover:underline hover:decoration-bk-red hover:decoration-2 hover:underline-offset-4 transition";
 const footer = `
   <div class="max-w-350 mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-14">
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-10">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-10">
       <div class="lg:col-span-2">
         <div class="mb-4">${logoImg("h-16")}</div>
-        <p class="text-sm text-bk-muted leading-7 max-w-md mb-5">
+        <p class="text-sm text-bk-muted leading-7 max-w-md">
           فروشگاه تخصصی لاستیک و روغن موتور موتورسیکلت با تمرکز بر اطلاعات فنی شفاف و انتخاب آگاهانه.
         </p>
-        <div class="flex flex-wrap gap-x-5 gap-y-2 text-sm text-bk-muted">
-          <a href="#" class="${link}">اینستاگرام</a>
-          <a href="#" class="${link}">تلگرام</a>
-          <a href="#" class="${link}">آپارات</a>
-        </div>
+        ${ENAMAD_HTML.trim() ? `<div class="mt-5 inline-flex items-center justify-center bg-bk-white border border-bk-line p-2 min-w-28 min-h-28" data-enamad>${ENAMAD_HTML}</div>` : ""}
       </div>
 
       <div>
@@ -139,22 +136,23 @@ const footer = `
       </div>
 
       <div>
-        <h3 class="font-fa mb-4">راهنما</h3>
+        <h3 class="font-fa mb-4">راهنما و قوانین</h3>
         <ul class="space-y-3 text-sm text-bk-muted">
           <li><a href="${page("guide.html#tire-size")}" class="${link}">راهنمای انتخاب لاستیک</a></li>
           <li><a href="${page("guide.html#oil-grade")}" class="${link}">راهنمای انتخاب روغن</a></li>
-          <li><a href="#" class="${link}">سوالات متداول</a></li>
-          <li><a href="#" class="${link}">حریم خصوصی</a></li>
+          <li><a href="${page("about.html")}" class="${link}">درباره‌ی ما</a></li>
+          <li><a href="${page("contact.html")}" class="${link}">تماس با ما</a></li>
+          <li><a href="${page("terms.html")}" class="${link}">قوانین و مقررات</a></li>
+          <li><a href="${page("privacy.html")}" class="${link}">حریم خصوصی</a></li>
         </ul>
       </div>
 
-      <div>
+      <div class="lg:col-span-2">
         <h3 class="font-fa mb-4">تماس با ما</h3>
-        <ul class="space-y-3 text-sm text-bk-muted">
-          <!-- اطلاعات تماس نمونه است؛ با اطلاعات واقعی عوض کنید -->
-          <li>تلفن: <span class="ltr-text">021-00000000</span></li>
-          <li>ایمیل: <span class="ltr-text">info@example.com</span></li>
-          <li>ساعت پاسخگویی: ۹ تا ۱۸ (نمونه)</li>
+        <ul class="space-y-3 text-sm text-bk-muted leading-7">
+          <li>تلفن: <a href="${STORE.phoneHref}" class="ltr-text ${link}">${STORE.phone}</a></li>
+          <li>ساعت پاسخ‌گویی: ${STORE.hours}</li>
+          <li>آدرس: ${STORE.address}</li>
         </ul>
       </div>
     </div>
@@ -164,7 +162,7 @@ const footer = `
       <li class="flex items-center gap-x-2"><span class="w-1.5 h-1.5 bg-bk-red" aria-hidden="true"></span>پشتیبانی در انتخاب محصول</li>
       <li class="flex items-center gap-x-2"><span class="w-1.5 h-1.5 bg-bk-red" aria-hidden="true"></span>پرداخت اینترنتی</li>
     </ul>
-    <p class="mt-6 text-xs text-bk-muted">© BAIKU - نسخه‌ی نمایشی. تمام محصولات و قیمت‌ها نمونه هستند.</p>
+    <p class="mt-6 text-xs text-bk-muted">© ${STORE.name} · <span class="ltr-text">baikucyclet.com</span></p>
   </div>`;
 
 /* ---------- قرار دادن در صفحه ---------- */
@@ -173,7 +171,6 @@ headerEl.className = "sticky top-0 z-30 w-full border-b-2 border-bk-red bg-bk-su
 headerEl.innerHTML = header;
 
 const footerEl = document.getElementById("site-footer");
-footerEl.id = "contact"; // لینک «تماس با ما» به همین‌جا می‌آید
 footerEl.className = "bg-bk-surface border-t-2 border-bk-red";
 footerEl.innerHTML = footer;
 

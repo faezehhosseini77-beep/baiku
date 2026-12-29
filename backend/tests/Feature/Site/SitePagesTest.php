@@ -30,11 +30,12 @@ class SitePagesTest extends TestCase
         $this->get('/product.html')->assertNotFound();
     }
 
-    public function test_the_whitelist_is_the_ten_storefront_pages(): void
+    public function test_the_whitelist_is_the_fourteen_storefront_pages(): void
     {
         $this->assertSame([
             'index.html', 'tires.html', 'oils.html', 'parts.html', 'accessories.html',
-            'product.html', 'guide.html', 'checkout.html', 'account.html', 'payment-result.html',
+            'product.html', 'guide.html', 'about.html', 'contact.html', 'terms.html', 'privacy.html',
+            'checkout.html', 'account.html', 'payment-result.html',
         ], array_values(array_unique(config('site.pages'))));
     }
 
@@ -51,6 +52,10 @@ class SitePagesTest extends TestCase
             'parts' => ['/parts.html', 'parts.html'],
             'accessories' => ['/accessories.html', 'accessories.html'],
             'guide' => ['/guide.html', 'guide.html'],
+            'about' => ['/about.html', 'about.html'],
+            'contact' => ['/contact.html', 'contact.html'],
+            'terms' => ['/terms.html', 'terms.html'],
+            'privacy' => ['/privacy.html', 'privacy.html'],
             'checkout' => ['/checkout.html', 'checkout.html'],
             'account' => ['/account.html?order=BK-0000000000', 'account.html'],
             'payment result' => ['/payment-result.html?order=BK-0000000000', 'payment-result.html'],
@@ -84,7 +89,7 @@ class SitePagesTest extends TestCase
     public static function unknownPaths(): array
     {
         return [
-            'no such page' => ['/about.html'],
+            'no such page' => ['/blog.html'],
             'no extension' => ['/tires'],
             'other case' => ['/TIRES.html'],
             'cart page does not exist' => ['/cart'],

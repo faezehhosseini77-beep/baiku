@@ -10,6 +10,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
+    @include('partials.favicon')
     <title>سفارش {{ $order->order_number }} — BAIKU</title>
     <style>
         @page { size: A4; margin: 14mm; }

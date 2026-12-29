@@ -8,6 +8,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex">
+    @include('partials.favicon')
     <title>بانک آزمایشی | BAIKU</title>
     <style>
         *, *::before, *::after { box-sizing: border-box; }

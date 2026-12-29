@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="تسویه‌حساب و ثبت سفارش BAIKU" />
     <title>تسویه‌حساب | BAIKU | バイク</title>
+    <link rel="icon" href="./src/image/icons/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="./src/image/icons/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./src/image/icons/apple-touch-icon.png" />
     <link rel="stylesheet" href="./src/css/output.css" />
   </head>
   <body class="overflow-x-hidden font-sans">
@@ -83,6 +86,15 @@
             <fieldset class="sm:col-span-2 mt-2" aria-describedby="shipping-error">
               <legend class="font-bold text-sm mb-2">روش ارسال</legend>
               <div id="shipping-options" aria-live="polite"></div>
+              <!-- فقط وقتی «تحویل حضوری» انتخاب شده؛ متن‌ها از src/js/store-info.js -->
+              <div role="status">
+                <div id="pickup-info" class="hidden text-sm leading-7 border border-bk-line border-r-4 border-r-bk-red bg-bk-bg p-4 mt-3">
+                  <p class="font-bold mb-1">محل تحویل حضوری</p>
+                  <p id="pickup-address"></p>
+                  <p class="mt-2"><b>ساعت کاری:</b> <span id="pickup-hours"></span></p>
+                  <p><b>تلفن:</b> <a id="pickup-phone" class="ltr-text underline decoration-bk-red decoration-2 underline-offset-4"></a></p>
+                </div>
+              </div>
               <p id="shipping-error" data-error="shipping" class="text-xs text-bk-fg font-bold mt-1 min-h-4" aria-live="polite"></p>
             </fieldset>
             <div class="sm:col-span-2 text-xs leading-6 border border-bk-line bg-bk-bg p-3 mt-2">

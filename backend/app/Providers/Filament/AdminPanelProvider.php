@@ -13,6 +13,7 @@ use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -37,6 +38,7 @@ class AdminPanelProvider extends PanelProvider
             ->path('admin')
             ->login() // Filament's own page: 5 attempts per minute, timeboxed, same error for customers
             ->brandName('BAIKU — پنل مدیریت')
+            ->renderHook(PanelsRenderHook::HEAD_START, fn () => view('partials.favicon'))
             ->defaultAvatarProvider(LocalAvatarProvider::class) // no user names sent to ui-avatars.com
             ->colors([
                 'primary' => Color::Red,

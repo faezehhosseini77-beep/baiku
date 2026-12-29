@@ -36,6 +36,8 @@
   --color-bk-red-dark: #5e0702; /* سایه‌ی تیره‌تر همان قرمز، فقط برای hover */
   --color-bk-ink: #080808;
   --color-bk-white: #ffffff;
+  --color-bk-in-stock: #dcfce7; /* برچسب «موجود»؛ متن همیشه مشکی */
+  --color-bk-out-stock: #fee2e2; /* برچسب «ناموجود»؛ متن همیشه مشکی */
 }
 
 @layer base {

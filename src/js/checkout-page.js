@@ -18,6 +18,7 @@ import { createShopApi } from "./shop-api.js";
 import { quoteItems } from "./cart-store.js";
 import { SHIPPING_REQUIRED, TAX_NOTE, cartView, checkoutErrors, createKeyStore, mobilePrefill, orderBody, validateAddress } from "./checkout-state.js";
 import { COLLECT_NOTE, PROVINCES, shippingCost, shippingLine, shippingName, shippingQuery } from "./shipping.js";
+import { PICKUP_METHOD, STORE } from "./store-info.js";
 import { page as pageUrl } from "./links.js";
 import { mountPayBox, payBoxHtml } from "./payment.js";
 import { formatPrice, escapeHtml } from "./utils.js";
@@ -34,6 +35,7 @@ const noticeEl = document.getElementById("checkout-notice");
 const alertBox = document.getElementById("checkout-alert");
 const loginHint = document.getElementById("checkout-login-hint");
 const shippingBox = document.getElementById("shipping-options");
+const pickupBox = document.getElementById("pickup-info");
 const cityHint = document.getElementById("city-hint");
 const submitBtn = document.getElementById("checkout-submit");
 
@@ -128,6 +130,7 @@ function renderShipping() {
 
   if (html !== shippingHtml) shippingBox.innerHTML = shippingHtml = html;
   for (const radio of shippingBox.querySelectorAll("input")) radio.checked = radio.value === method;
+  pickupBox.classList.toggle("hidden", !(options && method === PICKUP_METHOD));
 }
 
 // استان یا شهر عوض شد: گزینه‌ها و مبلغ برای شهر تازه دوباره گرفته می‌شود
@@ -355,5 +358,10 @@ function showPlaced(order) {
 
 form.elements.province.insertAdjacentHTML("beforeend", PROVINCES.map((name) => `<option>${name}</option>`).join(""));
 alertBox.setAttribute("tabindex", "-1");
+document.getElementById("pickup-address").textContent = STORE.address;
+document.getElementById("pickup-hours").textContent = STORE.hours;
+const pickupPhone = document.getElementById("pickup-phone");
+pickupPhone.textContent = STORE.phone;
+pickupPhone.href = STORE.phoneHref;
 render();
 loadQuote();

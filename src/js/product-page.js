@@ -19,10 +19,10 @@ const link = "hover:underline hover:decoration-bk-red hover:decoration-2 hover:u
 
 /* ---------- «پیدا نشد» (slug نامعتبر یا پاسخ ۴۰۴) ---------- */
 function notFoundHtml() {
-  document.title = "محصول پیدا نشد | BAIKU";
+  document.title = "محصول پیدا نشد | بایکو BAIKU";
   return `
     <div class="max-w-350 mx-auto px-4 sm:px-6 lg:px-8 py-20 text-center" data-not-found>
-      <p class="text-lg font-bold mb-2">این محصول پیدا نشد</p>
+      <h1 class="text-lg font-bold mb-2">این محصول پیدا نشد</h1>
       <p class="text-sm text-bk-muted mb-6">ممکن است آدرس اشتباه باشد یا محصول از فهرست حذف شده باشد.</p>
       <a href="${page("tires.html")}" class="btn-primary h-11 px-6 text-sm inline-flex">لاستیک‌ها</a>
       <a href="${page("oils.html")}" class="btn-outline h-11 px-6 text-sm inline-flex mr-2">روغن‌ها</a>
@@ -50,7 +50,7 @@ if (!slug) {
 }
 
 function start(product) {
-  document.title = `${product.name} | BAIKU | バイク`;
+  document.title = `خرید ${product.name} | بایکو BAIKU`;
   const variants = product.variants;
   let variant = pickVariant(variants, variantIdFromUrl(location.search));
   let p = withVariant(product, variant);
@@ -147,7 +147,7 @@ function start(product) {
                     (image, i) => `
                   <button type="button" data-gallery-thumb="${i}" aria-label="${escapeHtml(imageAlt(i))}" ${i === 0 ? 'aria-current="true"' : ""}
                     class="w-16 h-16 sm:w-20 sm:h-20 border bg-bk-bg cursor-pointer focus-visible:outline-2 focus-visible:outline-bk-red ${i === 0 ? "border-bk-red" : "border-bk-line hover:border-bk-muted"}">
-                    <img src="${escapeHtml(image.card)}" alt="" class="w-full h-full object-contain" loading="lazy" />
+                    <img src="${escapeHtml(image.card)}" alt="${escapeHtml(imageAlt(i))}" class="w-full h-full object-contain" loading="lazy" />
                   </button>`
                   )
                   .join("")}

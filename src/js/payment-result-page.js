@@ -32,7 +32,7 @@ function show(el) {
 function render(order) {
   const view = resultView(order);
   const orderUrl = pageUrl(`account.html?order=${encodeURIComponent(order.number)}`);
-  document.title = `${view.title} | BAIKU | バイク`;
+  document.title = `${view.title} | بایکو BAIKU`;
   body.dataset.tone = view.tone;
   body.innerHTML = `
     <p class="jp-text text-5xl mb-3 ${view.tone === "error" ? "text-bk-red" : "text-bk-red/40"}" aria-hidden="true">${MARKS[view.tone]}</p>
@@ -51,7 +51,7 @@ function render(order) {
 }
 
 function renderError(message, retry) {
-  document.title = "نتیجه‌ی پرداخت | BAIKU | バイク";
+  document.title = "نتیجه‌ی پرداخت | بایکو BAIKU";
   body.dataset.tone = "";
   body.innerHTML = `
     <p role="alert" class="font-bold leading-7 mb-5">${escapeHtml(message)}</p>

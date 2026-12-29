@@ -82,7 +82,7 @@ document.getElementById("account-login").addEventListener("click", () => window.
 /* ---------- مسیر: فهرست یا جزئیات ---------- */
 function route() {
   if (!user) return;
-  if (!orderFromSearch(location.search)) document.title = "حساب کاربری | BAIKU | バイク";
+  if (!orderFromSearch(location.search)) document.title = "حساب کاربری | بایکو BAIKU";
   const number = orderFromSearch(location.search);
   payBox?.stop();
   payBox = null;
@@ -186,7 +186,7 @@ async function loadOrder(number) {
 }
 
 function renderOrder(view, order) {
-  document.title = `سفارش ${view.number} | BAIKU | バイク`;
+  document.title = `سفارش ${view.number} | بایکو BAIKU`;
   const shipping = shippingLine(view.shipping, view.shippingTotal);
   orderBody.innerHTML = `
     <div class="bk-card p-5 sm:p-6">

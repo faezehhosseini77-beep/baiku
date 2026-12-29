@@ -3,6 +3,7 @@
 use App\Http\Controllers\Site\PageController;
 use App\Http\Controllers\Site\PaymentCallbackController;
 use App\Http\Controllers\Site\SandboxBankController;
+use App\Http\Controllers\Site\SitemapController;
 use App\Http\Controllers\Site\SwitchToPanelController;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -15,6 +16,17 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 // stays with its own routes (/admin, /livewire-*, /filament, /api, /sanctum, /up) or the
 // web server (/uploads, /site/assets), and anything else is a real 404.
 Route::get('/', PageController::class)->name('site.home');
+
+// For search engines; no session or cookies, so it can be cached.
+Route::get('/sitemap.xml', SitemapController::class)
+    ->withoutMiddleware([
+        EncryptCookies::class,
+        AddQueuedCookiesToResponse::class,
+        StartSession::class,
+        ShareErrorsFromSession::class,
+        PreventRequestForgery::class,
+    ])
+    ->name('site.sitemap');
 
 // The logout button on the 403 page (stage 9-2): log out, then the panel login.
 Route::post('/logout', SwitchToPanelController::class)->name('site.logout');

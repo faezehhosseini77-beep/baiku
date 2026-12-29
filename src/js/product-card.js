@@ -2,7 +2,7 @@
   product-card.js — کارت محصول (مشترک بین صفحه اصلی، لاستیک و روغن)
   اگر ظاهر کارت محصول را بخواهید عوض کنید فقط همین فایل را ویرایش کنید.
 */
-import { formatPrice, escapeHtml } from "./utils.js";
+import { formatPrice, escapeHtml, stockBadge } from "./utils.js";
 import { cartLine } from "./cart-store.js";
 import { productUrl } from "./links.js";
 
@@ -30,9 +30,7 @@ export function productCard(p) {
     <article class="bk-card group flex flex-col min-w-0">
       <div class="relative bg-bk-bg overflow-hidden">
         <a href="${href}" tabindex="-1" aria-hidden="true"><img src="${escapeHtml(p.image)}" alt="" class="w-full aspect-square ${p.hasPhoto ? "object-contain" : "object-cover"} transition duration-500 group-hover:scale-105" loading="lazy" /></a>
-        <span class="absolute top-2 right-2 text-[10px] font-bold px-2 py-1 ${p.inStock ? "bg-bk-ink text-white" : "bg-bk-surface text-bk-muted border border-bk-line"}">
-          ${p.inStock ? "موجود" : "ناموجود"}
-        </span>
+        ${stockBadge(p.inStock, "absolute top-2 right-2 text-[10px] px-2 py-1")}
         ${p.demo ? '<span class="absolute bottom-2 right-2 text-[10px] text-bk-muted bg-bk-surface/90 px-2 py-0.5">نمونه</span>' : ""}
       </div>
       <div class="flex flex-col flex-1 p-3 sm:p-4 gap-y-2 border-t-2 border-bk-red">

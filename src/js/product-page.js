@@ -8,7 +8,7 @@ import { specTableHtml } from "./specs.js";
 import { cartLine } from "./cart-store.js";
 import { clampQty, galleryImages, pickVariant, showCompareAt, slugFromUrl, stepImage, variantIdFromUrl, withVariant } from "./product-state.js";
 import { mountLoader, skeletonLines } from "./ui/states.js";
-import { formatPrice, escapeHtml } from "./utils.js";
+import { formatPrice, escapeHtml, stockBadge } from "./utils.js";
 
 const root = document.getElementById("product-root");
 const slug = slugFromUrl(location.search, location.pathname);
@@ -90,7 +90,7 @@ function start(product) {
               <input type="radio" name="variant" value="${v.variantId}" data-p-variant class="peer sr-only" ${v.variantId === variant?.variantId ? "checked" : ""} />
               <span class="flex flex-col items-center min-w-24 px-3 py-2 border border-bk-line text-sm peer-checked:border-bk-red peer-checked:bg-bk-red/10 peer-focus-visible:outline-2 peer-focus-visible:outline-bk-red ${v.inStock ? "" : "text-bk-muted"}">
                 <span class="ltr-text font-bold">${escapeHtml(v.label)}</span>
-                <span class="text-[11px] ${v.inStock ? "text-bk-muted" : ""}">${v.inStock ? `${formatPrice(v.price)} تومان` : "ناموجود"}</span>
+                ${v.inStock ? `<span class="text-[11px] text-bk-muted">${formatPrice(v.price)} تومان</span>` : stockBadge(false, "text-[11px] px-1.5")}
               </span>
             </label>`
             )
@@ -108,7 +108,7 @@ function start(product) {
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
         <p class="text-2xl font-bold">${formatPrice(p.price)} <span class="text-sm font-normal text-bk-muted">تومان</span></p>
         ${showCompareAt(p) ? `<s class="text-sm text-bk-muted">${formatPrice(p.compareAtPrice)}</s>` : ""}
-        <span class="text-xs font-bold px-2 py-1 ${canBuy ? "bg-bk-red/20 text-bk-fg border border-bk-red/50" : "bg-bk-bg text-bk-muted border border-bk-line"}">${canBuy ? "موجود" : "ناموجود"}</span>
+        ${stockBadge(canBuy, "text-xs px-2 py-1")}
       </div>
 
       <div class="flex flex-wrap items-center gap-3">

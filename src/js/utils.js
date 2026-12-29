@@ -27,3 +27,7 @@ export const compactText = (text) => text.replace(/[\s\-/.]/g, "");
 // جلوگیری از اجرای کد HTML داخل متن‌هایی که با innerHTML نمایش می‌دهیم
 export const escapeHtml = (text) =>
   String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+// برچسب «موجود / ناموجود» در همه‌ی فروشگاه: متن مشکی، فقط رنگ پس‌زمینه عوض می‌شود
+export const stockBadge = (inStock, cls = "") =>
+  `<span class="${cls} font-bold text-bk-ink ${inStock ? "bg-bk-in-stock" : "bg-bk-out-stock"}">${inStock ? "موجود" : "ناموجود"}</span>`;

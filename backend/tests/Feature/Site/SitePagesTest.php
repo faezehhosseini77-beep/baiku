@@ -191,7 +191,7 @@ class SitePagesTest extends TestCase
             $uri = '/'.ltrim(preg_replace_callback('/\{([^}:?]+)[^}]*\}/', function (array $m) use ($route) {
                 $pattern = $route->wheres[$m[1]] ?? null;
 
-                return $pattern === null ? 'x' : collect(['x', str_repeat('a', 40), 'SBX'.str_repeat('a', 32), '1'])->first(fn (string $v) => preg_match('/^'.$pattern.'$/', $v)) ?? 'x';
+                return $pattern === null ? 'x' : collect(['x', str_repeat('a', 40), 'SBX'.str_repeat('a', 32), '1', 'orders'])->first(fn (string $v) => preg_match('/^'.$pattern.'$/', $v)) ?? 'x';
             }, $route->uri()), '/');
             $matched = Route::getRoutes()->match(Request::create($uri));
 

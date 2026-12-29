@@ -17,7 +17,7 @@ class LowStock extends TableWidget
 
     protected static bool $isDiscovered = false;
 
-    protected int|string|array $columnSpan = ['default' => 'full', 'xl' => 1];
+    protected int|string|array $columnSpan = 'full';
 
     public function table(Table $table): Table
     {

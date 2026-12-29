@@ -10,8 +10,10 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\ProductVariant;
 use App\Support\Formatting\PersianDate;
+use App\Support\Profit;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\LazyCollection;
 
 /**
@@ -53,6 +55,29 @@ final class SalesReport
             'refund_due' => (int) $row->refund_due,
             'average' => $paid->orders_count > 0 ? (int) round($paid->sales / $paid->orders_count) : 0,
             'items' => (int) $this->soldItems()->sum('quantity'),
+        ];
+    }
+
+    /**
+     * Profit on the goods of paid orders, without shipping. Only orders whose every line has a
+     * cost count; the others are reported as "unknown" instead of looking like pure profit.
+     *
+     * @return array{profit: Profit, orders: int, unknown: int}
+     */
+    public function profit(): array
+    {
+        $known = fn () => $this->paidOrders()->has('items')->whereDoesntHave('items', fn (Builder $items) => $items->whereNull('unit_cost'));
+
+        $row = $known()->toBase()
+            ->selectRaw('COUNT(*) AS orders_count, COALESCE(SUM(subtotal), 0) AS subtotal, COALESCE(SUM(discount_total), 0) AS discount')
+            ->first();
+        $orders = (int) $row->orders_count;
+        $cost = (int) OrderItem::query()->whereIn('order_id', $known()->select('id'))->sum(DB::raw('unit_cost * quantity'));
+
+        return [
+            'profit' => new Profit((int) $row->subtotal - (int) $row->discount, $orders === 0 ? null : $cost),
+            'orders' => $orders,
+            'unknown' => $this->paidOrders()->count() - $orders,
         ];
     }
 
@@ -102,9 +127,10 @@ final class SalesReport
 
     /**
      * Products by sold quantity, all their variants together, under their current name. The
-     * amount is what was paid for the goods, without shipping.
+     * amount is what was paid for the goods, without shipping. The profit covers only the units
+     * sold with a known cost (costed): its sales are theirs, not the whole total.
      *
-     * @return list<array{id: int, name: string, quantity: int, total: int}>
+     * @return list<array{id: int, name: string, quantity: int, total: int, costed: int, profit: Profit}>
      */
     public function topProducts(?int $limit = null): array
     {
@@ -112,6 +138,9 @@ final class SalesReport
             ->join('product_variants', 'product_variants.id', '=', 'order_items.variant_id')
             ->join('products', 'products.id', '=', 'product_variants.product_id')
             ->selectRaw('products.id, products.name, SUM(order_items.quantity) AS quantity, SUM(order_items.line_total) AS total')
+            ->selectRaw('SUM(IF(order_items.unit_cost IS NULL, 0, order_items.quantity)) AS costed')
+            ->selectRaw('SUM(IF(order_items.unit_cost IS NULL, 0, order_items.line_total)) AS costed_total')
+            ->selectRaw('SUM(order_items.unit_cost * order_items.quantity) AS cost')
             ->groupBy('products.id', 'products.name')
             ->orderByDesc('quantity')->orderByDesc('total')->orderBy('products.id')
             ->when($limit !== null, fn ($query) => $query->limit($limit))
@@ -121,6 +150,8 @@ final class SalesReport
                 'name' => $row->name,
                 'quantity' => (int) $row->quantity,
                 'total' => (int) $row->total,
+                'costed' => (int) $row->costed,
+                'profit' => new Profit((int) $row->costed_total, $row->cost === null ? null : (int) $row->cost),
             ])->all();
     }
 
@@ -198,7 +229,7 @@ final class SalesReport
     public function ordersForExport(): LazyCollection
     {
         return $this->filters->orders()
-            ->withSum('items as items_quantity', 'quantity')
+            ->with('items')
             ->lazyByIdDesc(500);
     }
 

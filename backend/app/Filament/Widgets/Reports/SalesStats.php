@@ -23,6 +23,7 @@ class SalesStats extends StatsOverviewWidget
     {
         $summary = $this->report()->summary();
         $number = Toman::number(...);
+        ['profit' => $profit, 'orders' => $known, 'unknown' => $unknown] = $this->report()->profit();
 
         // Amounts are long, so they get the wider row.
         return [
@@ -36,6 +37,19 @@ class SalesStats extends StatsOverviewWidget
             Stat::make('اقلام فروخته‌شده', $number($summary['items']))
                 ->description('در سفارش‌های پرداخت‌شده')
                 ->columnSpan(['lg' => 2]),
+            Stat::make('سود خالص کالاها', $profit->amountText())
+                ->description(match (true) {
+                    $known === 0 && $unknown === 0 => 'سفارش پرداخت‌شده‌ای در این بازه نیست.',
+                    $known === 0 => 'قیمت خرید هیچ سفارشی در این بازه ثبت نشده است.',
+                    $unknown > 0 => 'فقط برای '.$number($known).' سفارش با قیمت خرید؛ '.$number($unknown).' سفارش بدون قیمت خرید حساب نشده.',
+                    default => 'فروش کالاها منهای قیمت خرید، بدون هزینهٔ ارسال',
+                })
+                ->color($unknown > 0 ? 'warning' : $profit->color())
+                ->columnSpan(['lg' => 3]),
+            Stat::make('درصد سود کل', $profit->marginText())
+                ->description($unknown > 0 && $known > 0 ? 'از فروش همان '.$number($known).' سفارش' : 'سهم سود از مبلغ فروش کالاها')
+                ->color($profit->color())
+                ->columnSpan(['lg' => 3]),
             Stat::make('تعداد کل سفارش‌ها', $number($summary['orders']))
                 ->description($number($summary['paid']).' سفارش پرداخت‌شده')
                 ->columnSpan(['lg' => 3]),

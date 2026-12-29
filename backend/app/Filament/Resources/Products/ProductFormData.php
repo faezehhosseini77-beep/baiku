@@ -18,6 +18,9 @@ use Illuminate\Validation\ValidationException;
  * saved variant is read-only (B-4: it must not change once orders point to it), so it is always
  * taken from the database. A saved variant missing from the form is left as it is: variants
  * are archived (is_active off), never deleted.
+ *
+ * The purchase cost is only for admins: for staff it is neither put in the form (Livewire sends
+ * the whole form state to the browser) nor taken from it, so a saved cost stays as it is.
  */
 final class ProductFormData
 {
@@ -78,6 +81,7 @@ final class ProductFormData
                 'label' => $variant->label,
                 'price' => $variant->price,
                 'compare_at_price' => $variant->compare_at_price,
+                ...(self::seesCosts() ? ['cost_price' => $variant->cost_price] : []),
                 'stock_quantity' => $variant->stock_quantity,
                 'is_active' => $variant->is_active,
                 'volume_ml' => $variant->oilVariantSpec?->volume_ml,
@@ -141,6 +145,10 @@ final class ProductFormData
                 'is_active' => (bool) ($item['is_active'] ?? false),
                 'sort_order' => $position,
             ];
+
+            if (self::seesCosts()) {
+                $variant['cost_price'] = self::integer($item['cost_price'] ?? null);
+            }
 
             if ($kind === CategoryKind::Tire) {
                 $tire = (array) ($item['tire'] ?? []);
@@ -214,6 +222,11 @@ final class ProductFormData
         }
 
         return TireSize::format($width, $aspect, $rim) ?? $width.($aspect === null ? '' : '/'.$aspect).'-'.$rim;
+    }
+
+    public static function seesCosts(): bool
+    {
+        return auth()->user()?->canSeeCosts() ?? false;
     }
 
     public static function newSku(): string

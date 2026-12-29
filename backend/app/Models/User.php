@@ -71,6 +71,12 @@ class User extends Authenticatable implements FilamentUser
         return $this->role === UserRole::Admin;
     }
 
+    /** What goods cost the shop and its profit: admin only, never staff. */
+    public function canSeeCosts(): bool
+    {
+        return $this->isAdmin();
+    }
+
     /**
      * Only admin and staff may use the admin panel (B-7-5); a customer gets 403 there,
      * and Filament's login page answers a customer like a wrong password.

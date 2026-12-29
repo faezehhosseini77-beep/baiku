@@ -42,7 +42,7 @@ class OrderSchemaTest extends TestCase
             'id', 'order_id', 'token', 'status', 'driver', 'amount', 'authority', 'ref_id', 'card_pan', 'failure_reason', 'verified_at', 'created_at', 'updated_at',
         ]));
         $this->assertTrue(Schema::hasColumns('order_items', [
-            'id', 'order_id', 'variant_id', 'product_name', 'variant_label', 'sku', 'specs_snapshot', 'unit_price', 'quantity', 'line_total',
+            'id', 'order_id', 'variant_id', 'product_name', 'variant_label', 'sku', 'specs_snapshot', 'unit_price', 'unit_cost', 'quantity', 'line_total',
         ]));
         $this->assertTrue(Schema::hasColumns('settings', ['id', 'key', 'value']));
         $this->assertFalse(Schema::hasColumn('orders', 'deleted_at'));

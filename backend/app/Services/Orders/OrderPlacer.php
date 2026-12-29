@@ -156,6 +156,7 @@ class OrderPlacer
             'sku' => $line->variant->sku,
             'specs_snapshot' => OrderSnapshot::specs($line->variant),
             'unit_price' => $line->unitPrice,
+            'unit_cost' => $line->variant->cost_price, // null = not known
             'quantity' => $line->quantity,
             'line_total' => $line->lineTotal(),
         ], $quote->lines));

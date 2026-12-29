@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\ProductVariantFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,10 +17,12 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
     'label',
     'price',
     'compare_at_price',
+    'cost_price',
     'stock_quantity',
     'is_active',
     'sort_order',
 ])]
+#[Hidden(['cost_price'])] // admin only (User::canSeeCosts), never in JSON
 class ProductVariant extends Model
 {
     /** @use HasFactory<ProductVariantFactory> */
@@ -35,6 +38,7 @@ class ProductVariant extends Model
         return [
             'price' => 'integer',
             'compare_at_price' => 'integer',
+            'cost_price' => 'integer',
             'stock_quantity' => 'integer',
             'is_active' => 'boolean',
             'sort_order' => 'integer',

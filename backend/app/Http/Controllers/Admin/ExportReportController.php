@@ -36,14 +36,16 @@ class ExportReportController extends Controller
         );
     }
 
-    /** @return Closure(): iterable<list<string|int|null>> */
+    /** @return Closure(): iterable<list<string|int|float|null>> */
     private function orders(SalesReport $report): Closure
     {
         return function () use ($report) {
-            yield ['شماره سفارش', 'تاریخ ثبت', 'وضعیت', 'پرداخت', 'گیرنده', 'تلفن', 'استان', 'شهر', 'روش ارسال', 'تعداد اقلام', 'جمع کالاها (تومان)', 'هزینهٔ ارسال (تومان)', 'تخفیف (تومان)', 'مبلغ کل (تومان)'];
+            yield ['شماره سفارش', 'تاریخ ثبت', 'وضعیت', 'پرداخت', 'گیرنده', 'تلفن', 'استان', 'شهر', 'روش ارسال', 'تعداد اقلام', 'جمع کالاها (تومان)', 'هزینهٔ ارسال (تومان)', 'تخفیف (تومان)', 'مبلغ کل (تومان)', 'جمع خرید (تومان)', 'جمع فروش کالاها (تومان)', 'سود (تومان)', 'درصد سود', 'توضیح سود'];
 
             /** @var Order $order */
             foreach ($report->ordersForExport() as $order) {
+                $profit = $order->profit();
+                $isSale = OrderPaymentState::of($order) === OrderPaymentState::Paid;
                 yield [
                     $order->order_number,
                     PersianDate::ascii($order->placed_at),
@@ -54,29 +56,43 @@ class ExportReportController extends Controller
                     $order->province,
                     $order->city,
                     $order->shippingText(),
-                    (int) $order->items_quantity,
+                    (int) $order->items->sum('quantity'),
                     $order->subtotal,
                     $order->shipping_total,
                     $order->discount_total,
                     $order->grand_total,
+                    $profit->cost,
+                    $profit->sales,
+                    // Empty where there is no profit to count, so the column adds up to the page's number.
+                    $isSale ? $profit->amount() : null,
+                    $isSale ? $profit->margin() : null,
+                    match (true) {
+                        ! $isSale => 'فروش قطعی نیست',
+                        $profit->cost === null => 'قیمت خرید نامشخص',
+                        default => '',
+                    },
                 ];
             }
         };
     }
 
-    /** @return Closure(): iterable<list<string|int|null>> */
+    /** @return Closure(): iterable<list<string|int|float|null>> */
     private function products(SalesReport $report): Closure
     {
         return function () use ($report) {
-            yield ['رتبه', 'نام محصول', 'تعداد فروش', 'جمع فروش (تومان)'];
+            yield ['رتبه', 'نام محصول', 'تعداد فروش', 'جمع فروش (تومان)', 'تعداد دارای قیمت خرید', 'جمع فروش همان تعداد (تومان)', 'جمع خرید (تومان)', 'سود (تومان)', 'درصد سود'];
 
             foreach ($report->topProducts() as $index => $product) {
-                yield [$index + 1, $product['name'], $product['quantity'], $product['total']];
+                $profit = $product['profit'];
+                yield [
+                    $index + 1, $product['name'], $product['quantity'], $product['total'],
+                    $product['costed'], $profit->sales, $profit->cost, $profit->amount(), $profit->margin(),
+                ];
             }
         };
     }
 
-    /** @param  Closure(): iterable<list<string|int|null>>  $rows */
+    /** @param  Closure(): iterable<list<string|int|float|null>>  $rows */
     private function csv(string $filename, Closure $rows): StreamedResponse
     {
         return response()->streamDownload(function () use ($rows) {
@@ -93,7 +109,7 @@ class ExportReportController extends Controller
      * Customers type some of these texts: one that starts like a formula gets a quote mark in
      * front, so Excel shows it instead of running it.
      */
-    private static function cell(string|int|null $value): string|int
+    private static function cell(string|int|float|null $value): string|int|float
     {
         return is_string($value) && preg_match('/^[\s\p{Cf}]*[=+\-@]/u', $value) === 1 ? "'".$value : ($value ?? '');
     }

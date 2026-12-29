@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Support\LocalAvatarProvider;
+use App\Http\Controllers\Admin\ExportReportController;
 use App\Http\Controllers\Admin\PrintOrderController;
 use App\Http\Middleware\UsePanelLocale;
 use Filament\Http\Middleware\Authenticate;
@@ -76,6 +77,8 @@ class AdminPanelProvider extends PanelProvider
             // (no PDF package), behind the panel's sign-in; OrderPolicy::print decides.
             ->authenticatedRoutes(function (): void {
                 Route::get('/orders/{order:order_number}/print', PrintOrderController::class)->name('orders.print');
+                Route::get('/reports/export/{report}', ExportReportController::class)
+                    ->whereIn('report', ['orders', 'products'])->name('reports.export');
             });
     }
 }

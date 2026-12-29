@@ -161,10 +161,11 @@ class ReportsTest extends TestCase
         $this->orders();
         $this->order('2026-12-29 11:00', [[$second, 1]]);
 
+        $products = array_map(fn (array $row) => array_diff_key($row, ['costed' => 0, 'profit' => 0]), $this->report()->topProducts());
         $this->assertSame([
             ['id' => $this->oil->product_id, 'name' => 'روغن ب', 'quantity' => 6, 'total' => 2_000_000],
             ['id' => $this->tire->product_id, 'name' => 'لاستیک الف', 'quantity' => 4, 'total' => 4_000_000],
-        ], $this->report()->topProducts());
+        ], $products);
         $this->assertCount(1, $this->report()->topProducts(1));
     }
 
@@ -294,7 +295,7 @@ class ReportsTest extends TestCase
         $this->assertSame('شماره سفارش', $rows[0][0]);
         $this->assertSame([
             $newest->order_number, '1405/10/08 11:30', 'در انتظار تأیید', 'پرداخت‌شده', '\'=HYPERLINK("http://x")', '0912 123 4567',
-            'تهران', 'تهران، "مرکز"', 'تیپاکس (پس‌کرایه)', '1', '300000', '0', '0', '300000',
+            'تهران', 'تهران، "مرکز"', 'تیپاکس (پس‌کرایه)', '1', '300000', '0', '0', '300000', '', '300000', '', '', 'قیمت خرید نامشخص',
         ], $rows[1]);
 
         $this->assertCount(3, $this->rows($this->get('/admin/reports/export/orders?status=cancelled')->streamedContent()));
@@ -309,7 +310,7 @@ class ReportsTest extends TestCase
             ['رتبه', 'نام محصول', 'تعداد فروش', 'جمع فروش (تومان)'],
             ['1', 'روغن ب', '5', '1500000'],
             ['2', 'لاستیک الف', '4', '4000000'],
-        ], $this->rows($this->get('/admin/reports/export/products')->streamedContent()));
+        ], array_map(fn (array $row) => array_slice($row, 0, 4), $this->rows($this->get('/admin/reports/export/products')->streamedContent())));
         $this->get('/admin/reports/export/customers')->assertNotFound();
     }
 

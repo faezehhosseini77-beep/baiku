@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Support\Formatting\Toman;
+use App\Support\Profit;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -168,6 +169,22 @@ class Order extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** On the goods only, without shipping; unknown while any line has no cost. */
+    public function profit(): Profit
+    {
+        $unknown = $this->items->isEmpty() || $this->linesWithoutCost() > 0;
+
+        return new Profit(
+            $this->subtotal - $this->discount_total,
+            $unknown ? null : $this->items->sum(fn (OrderItem $item) => $item->profit()->cost),
+        );
+    }
+
+    public function linesWithoutCost(): int
+    {
+        return $this->items->whereNull('unit_cost')->count();
     }
 
     public function items(): HasMany

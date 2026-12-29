@@ -33,7 +33,7 @@ class OrderItemFactory extends Factory
     }
 
     /**
-     * A line that copies the variant's current name, SKU and price.
+     * A line that copies the variant's current name, SKU, price and cost.
      */
     public function forVariant(ProductVariant $variant, int $quantity = 1): static
     {
@@ -43,6 +43,7 @@ class OrderItemFactory extends Factory
             'variant_label' => $variant->label,
             'sku' => $variant->sku,
             'unit_price' => $variant->price,
+            'unit_cost' => $variant->cost_price,
             'quantity' => $quantity,
             'line_total' => $variant->price * $quantity,
         ]);

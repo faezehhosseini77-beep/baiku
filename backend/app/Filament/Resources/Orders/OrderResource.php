@@ -7,13 +7,16 @@ use App\Enums\OrderStatus;
 use App\Filament\Resources\Orders\Pages\ListOrders;
 use App\Filament\Resources\Orders\Pages\ViewOrder;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Support\Formatting\PersianDate;
 use App\Support\Formatting\Toman;
+use App\Support\Profit;
 use BackedEnum;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Infolists\Components\RepeatableEntry;
+use Filament\Infolists\Components\RepeatableEntry\TableColumn;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -253,6 +256,66 @@ class OrderResource extends Resource
                         TextEntry::make('discount_total')->label('تخفیف')->formatStateUsing(fn (int $state) => Toman::format($state)),
                         TextEntry::make('grand_total')->label('مبلغ کل')->weight('bold')->formatStateUsing(fn (int $state) => Toman::format($state)),
                     ]),
+                self::profitSection(),
+            ]);
+    }
+
+    /**
+     * Cost and profit, admin only. Both come from the costs saved with the order, so a later
+     * change of a product's cost does not change them.
+     */
+    private static function profitSection(): Section
+    {
+        return Section::make('سود این سفارش')
+            ->description('فقط مدیر این بخش را می‌بیند. هزینهٔ ارسال در سود حساب نشده و قیمت خرید، قیمتِ لحظهٔ ثبت سفارش است.')
+            ->visible(fn () => auth()->user()?->canSeeCosts() ?? false)
+            ->columnSpanFull()
+            ->columns(['default' => 2, 'lg' => 4])
+            ->schema([
+                RepeatableEntry::make('profit_lines')
+                    ->hiddenLabel()
+                    ->state(fn (Order $record) => $record->items)
+                    ->columnSpanFull()
+                    ->table([
+                        TableColumn::make('کالا'),
+                        TableColumn::make('تعداد'),
+                        TableColumn::make('قیمت خرید واحد'),
+                        TableColumn::make('قیمت فروش واحد'),
+                        TableColumn::make('جمع خرید'),
+                        TableColumn::make('جمع فروش'),
+                        TableColumn::make('سود'),
+                        TableColumn::make('درصد سود'),
+                    ])
+                    // The labels show on phones, where each row becomes a card.
+                    ->schema([
+                        TextEntry::make('product_name')->label('کالا')->state(fn (OrderItem $record) => implode(' — ', array_filter([$record->product_name, $record->variant_label]))),
+                        TextEntry::make('quantity')->label('تعداد')->formatStateUsing(fn (int $state) => Toman::number($state)),
+                        TextEntry::make('unit_cost')->label('قیمت خرید واحد')->state(fn (OrderItem $record) => Profit::toman($record->unit_cost)),
+                        TextEntry::make('unit_price')->label('قیمت فروش واحد')->formatStateUsing(fn (int $state) => Toman::format($state)),
+                        TextEntry::make('line_cost')->label('جمع خرید')->state(fn (OrderItem $record) => $record->profit()->costText()),
+                        TextEntry::make('line_total')->label('جمع فروش')->formatStateUsing(fn (int $state) => Toman::format($state)),
+                        TextEntry::make('line_profit')->label('سود')->state(fn (OrderItem $record) => $record->profit()->amountText())->color(fn (OrderItem $record) => $record->profit()->color()),
+                        TextEntry::make('line_margin')->label('درصد سود')->state(fn (OrderItem $record) => $record->profit()->marginText()),
+                    ]),
+                TextEntry::make('total_cost')->label('جمع خرید')->state(fn (Order $record) => $record->profit()->costText()),
+                TextEntry::make('goods_sales')->label('جمع فروش کالاها (بدون ارسال)')->state(fn (Order $record) => Toman::format($record->profit()->sales)),
+                TextEntry::make('profit')
+                    ->label('سود سفارش')
+                    ->weight('bold')
+                    ->state(fn (Order $record) => $record->profit()->amountText())
+                    ->color(fn (Order $record) => $record->profit()->color())
+                    ->helperText(fn (Order $record) => OrderPaymentState::of($record) === OrderPaymentState::Paid
+                        ? null : 'این سفارش فروش قطعی نیست و در گزارش سود حساب نمی‌شود.'),
+                TextEntry::make('margin')
+                    ->label('درصد سود (از مبلغ فروش)')
+                    ->weight('bold')
+                    ->state(fn (Order $record) => $record->profit()->marginText()),
+                TextEntry::make('missing_costs')
+                    ->hiddenLabel()
+                    ->columnSpanFull()
+                    ->color('warning')
+                    ->visible(fn (Order $record) => $record->linesWithoutCost() > 0)
+                    ->state(fn (Order $record) => 'قیمت خرید '.Toman::number($record->linesWithoutCost()).' قلم هنگام ثبت سفارش وارد نشده بود؛ برای همین سود کل سفارش نامشخص است.'),
             ]);
     }
 

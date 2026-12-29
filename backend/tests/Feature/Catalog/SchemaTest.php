@@ -42,7 +42,7 @@ class SchemaTest extends TestCase
         $this->assertTrue(Schema::hasColumns('categories', ['id', 'parent_id', 'kind', 'slug', 'name', 'sort_order', 'is_active']));
         $this->assertTrue(Schema::hasColumns('brands', ['id', 'name', 'slug', 'is_active']));
         $this->assertTrue(Schema::hasColumns('products', ['id', 'category_id', 'brand_id', 'name', 'slug', 'description', 'specs', 'search_text', 'search_compact', 'is_active', 'is_featured', 'is_demo', 'sales_count']));
-        $this->assertTrue(Schema::hasColumns('product_variants', ['id', 'product_id', 'sku', 'label', 'price', 'compare_at_price', 'stock_quantity', 'is_active', 'sort_order']));
+        $this->assertTrue(Schema::hasColumns('product_variants', ['id', 'product_id', 'sku', 'label', 'price', 'compare_at_price', 'cost_price', 'stock_quantity', 'is_active', 'sort_order']));
         $this->assertTrue(Schema::hasColumns('tire_specs', ['variant_id', 'size', 'width', 'aspect_ratio', 'rim_diameter', 'position', 'tube_type', 'load_index', 'speed_rating']));
         $this->assertTrue(Schema::hasColumns('oil_specs', ['product_id', 'engine_type', 'viscosity', 'api_grade', 'jaso_grade', 'base_type']));
         $this->assertTrue(Schema::hasColumns('oil_variant_specs', ['variant_id', 'volume_ml']));

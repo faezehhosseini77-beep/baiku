@@ -25,12 +25,15 @@ use Illuminate\Validation\Validator as ValidatorInstance;
  *   category_id, brand_id, name, slug, description, specs, is_active,
  *   is_featured, is_demo, sales_count, created_at (optional)
  *   oil: {engine_type, viscosity, api_grade, jaso_grade, base_type}   (oil products)
- *   variants: [{sku, label, price, compare_at_price, stock_quantity, is_active,
- *               sort_order, tire: {...} (tires) | volume_ml (oils)}]
+ *   variants: [{sku, label, price, compare_at_price, cost_price, stock_quantity,
+ *               is_active, sort_order, tire: {...} (tires) | volume_ml (oils)}]
  *
  * Each variant entry is a full payload. Variants are matched by SKU;
  * variants missing from an update are left untouched (archive them
  * explicitly with is_active = false).
+ *
+ * cost_price is what the shop paid; null = not known. Without the key a saved cost stays as it
+ * is (staff do not see it, so their form does not send it).
  *
  * stock_quantity is only the starting stock of a new variant. A saved variant's stock is
  * never written here: orders take and return stock at any moment (OrderPlacer,
@@ -56,6 +59,7 @@ class ProductWriter
         'label',
         'price',
         'compare_at_price',
+        'cost_price',
         'stock_quantity',
         'is_active',
         'sort_order',
@@ -85,6 +89,7 @@ class ProductWriter
         'variants.*.label' => 'عنوان تنوع',
         'variants.*.price' => 'قیمت',
         'variants.*.compare_at_price' => 'قیمت قبل از تخفیف',
+        'variants.*.cost_price' => 'قیمت خرید',
         'variants.*.stock_quantity' => 'موجودی',
         'variants.*.volume_ml' => 'حجم',
         'variants.*.tire' => 'مشخصات لاستیک',
@@ -200,6 +205,7 @@ class ProductWriter
             'variants.*.label' => ['sometimes', 'nullable', 'string', 'max:255'],
             'variants.*.price' => ['required', 'integer', 'min:0'],
             'variants.*.compare_at_price' => ['sometimes', 'nullable', 'integer', 'min:0'],
+            'variants.*.cost_price' => ['sometimes', 'nullable', 'integer', 'min:1'],
             'variants.*.stock_quantity' => ['sometimes', 'integer', 'min:0'],
             'variants.*.is_active' => ['required', 'boolean'],
             'variants.*.sort_order' => ['sometimes', 'integer', 'min:0'],

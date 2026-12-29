@@ -237,6 +237,13 @@ class ProductResource extends Resource
                             ->integer()
                             ->minValue(0)
                             ->maxValue(9_999_999_999),
+                        TextInput::make('cost_price')
+                            ->label('قیمت خرید (تومان)')
+                            ->helperText('اختیاری؛ فقط مدیر می‌بیند. سود سفارش‌های بعدی با آن حساب می‌شود.')
+                            ->visible(fn () => ProductFormData::seesCosts())
+                            ->integer()
+                            ->minValue(1)
+                            ->maxValue(9_999_999_999),
                         TextInput::make('stock_quantity')
                             ->label('موجودی')
                             // Saved variants: only the stock page changes the count (StockAdjuster),

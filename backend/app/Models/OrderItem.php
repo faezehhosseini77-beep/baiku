@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Support\Profit;
 use Database\Factories\OrderItemFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,9 +21,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'sku',
     'specs_snapshot',
     'unit_price',
+    'unit_cost',
     'quantity',
     'line_total',
 ])]
+#[Hidden(['unit_cost'])] // admin only (User::canSeeCosts), never in JSON
 class OrderItem extends Model
 {
     /** @use HasFactory<OrderItemFactory> */
@@ -37,9 +41,16 @@ class OrderItem extends Model
         return [
             'specs_snapshot' => 'array',
             'unit_price' => 'integer',
+            'unit_cost' => 'integer',
             'quantity' => 'integer',
             'line_total' => 'integer',
         ];
+    }
+
+    /** From the cost at the time of the order; unknown when none was set then. */
+    public function profit(): Profit
+    {
+        return new Profit($this->line_total, $this->unit_cost === null ? null : $this->unit_cost * $this->quantity);
     }
 
     public function order(): BelongsTo

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\ForceHttps;
+use App\Http\Middleware\NoIndexPrivatePages;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -26,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // before any later global middleware runs.
         $middleware->prepend(SecurityHeaders::class);
         $middleware->append(ForceHttps::class);
+        $middleware->append(NoIndexPrivatePages::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

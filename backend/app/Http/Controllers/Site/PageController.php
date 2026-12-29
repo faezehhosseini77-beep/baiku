@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Site;
 
 use App\Http\Controllers\Controller;
 use App\Models\Product;
+use App\Services\Site\ProductSeo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -22,24 +23,34 @@ class PageController extends Controller
     /** Slugs as ProductWriter accepts them (alpha_dash:ascii, at most 255 characters). */
     public const SLUG_PATTERN = '[A-Za-z0-9_-]{1,255}';
 
+    private const HEADERS = ['Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => 'no-cache'];
+
     public function __invoke(Request $request, ?string $page = null): Response
     {
         $file = config('site.pages')[$page ?? '/'] ?? null;
         abort_if($file === null, 404);
 
-        return $this->serve($file);
+        // BinaryFileResponse keeps ETag / Last-Modified for revalidation.
+        return response()->file($this->path($file), self::HEADERS);
     }
 
     /**
      * /product/{slug} (stage 8-4, D6): the product page for a product customers can see,
      * otherwise a real 404. The 404 still carries the product page, so the customer gets
-     * the storefront's own "product not found" message instead of a bare error page.
+     * the storefront's own "product not found" message instead of a bare error page. The head
+     * (title, link preview, product data) is written here for each product (ProductSeo).
      */
     public function product(string $slug): Response
     {
-        $visible = Product::query()->visible()->where('slug', $slug)->exists();
+        $product = Product::query()->visible()
+            ->with(['brand', 'activeVariants', ...Product::photosRelation()])
+            ->where('slug', $slug)
+            ->first();
+        $html = (string) file_get_contents($this->path('product.html'));
 
-        return $this->serve('product.html', $visible ? 200 : 404);
+        return $product === null
+            ? response(ProductSeo::renderMissing($html), 404, self::HEADERS)
+            : response(ProductSeo::render($html, $product), 200, self::HEADERS);
     }
 
     /**
@@ -57,7 +68,7 @@ class PageController extends Controller
         return redirect()->to('/product/'.rawurlencode($slug).$query, 301);
     }
 
-    private function serve(string $file, int $status = 200): Response
+    private function path(string $file): string
     {
         $path = rtrim((string) config('site.path'), '/').'/'.$file;
 
@@ -67,13 +78,7 @@ class PageController extends Controller
             abort(503, 'سایت در حال به‌روزرسانی است. چند دقیقهٔ دیگر دوباره سر بزنید.');
         }
 
-        $headers = ['Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => 'no-cache'];
-
-        // BinaryFileResponse sends no body for a non-2xx status, so an error page goes out
-        // as a plain response; a normal page keeps ETag / Last-Modified for revalidation.
-        return $status === 200
-            ? response()->file($path, $headers)
-            : response((string) file_get_contents($path), $status, $headers);
+        return $path;
     }
 
     /**

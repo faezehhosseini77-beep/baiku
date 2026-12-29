@@ -30,7 +30,7 @@ class ProductPageTest extends TestCase
 
         $response = $this->get('/product/kenda-k270')->assertOk();
 
-        $this->assertSame($this->fixtureHtml('product.html'), $response->streamedContent());
+        $this->assertStringContainsString('/site/assets/main-fixture.js', $response->getContent()); // its head: SeoTest
         $response->assertHeader('Content-Type', 'text/html; charset=UTF-8');
         $this->assertStringContainsString('no-cache', (string) $response->headers->get('Cache-Control'));
         $response->assertHeader('X-Content-Type-Options', 'nosniff');
@@ -48,7 +48,7 @@ class ProductPageTest extends TestCase
         $response = $this->get('/product/no-such-tire')->assertNotFound();
 
         // The page's script asks the API and shows the storefront's own "not found" message.
-        $this->assertSame($this->fixtureHtml('product.html'), $response->getContent());
+        $this->assertStringContainsString('/site/assets/main-fixture.js', $response->getContent());
         $this->assertStringContainsString('no-cache', (string) $response->headers->get('Cache-Control'));
         $response->assertHeader('Content-Type', 'text/html; charset=UTF-8');
     }

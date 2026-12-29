@@ -29,7 +29,7 @@ export function productCard(p) {
   return `
     <article class="bk-card group flex flex-col min-w-0">
       <div class="relative bg-bk-bg overflow-hidden">
-        <a href="${href}" tabindex="-1" aria-hidden="true"><img src="${escapeHtml(p.image)}" alt="" class="w-full aspect-square ${p.hasPhoto ? "object-contain" : "object-cover"} transition duration-500 group-hover:scale-105" loading="lazy" /></a>
+        <a href="${href}" tabindex="-1" aria-hidden="true"><img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}" class="w-full aspect-square ${p.hasPhoto ? "object-contain" : "object-cover"} transition duration-500 group-hover:scale-105" loading="lazy" /></a>
         ${stockBadge(p.inStock, "absolute top-2 right-2 text-[10px] px-2 py-1")}
         ${p.demo ? '<span class="absolute bottom-2 right-2 text-[10px] text-bk-muted bg-bk-surface/90 px-2 py-0.5">نمونه</span>' : ""}
       </div>

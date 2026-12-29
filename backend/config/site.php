@@ -13,6 +13,14 @@ return [
 
     'path' => public_path('site'),
 
+    // The main domain, for canonical links, link previews and the sitemap. The static pages
+    // (*.html at the repo root) and public/robots.txt have it written in them.
+    'url' => 'https://baikucyclet.com',
+
+    // Pages of the sitemap besides the products. parts.html and accessories.html join when
+    // they have products; until then they only say "coming soon".
+    'sitemap' => ['/', '/tires.html', '/oils.html', '/guide.html', '/about.html', '/contact.html', '/terms.html', '/privacy.html'],
+
     'pages' => [
         '/' => 'index.html',
         'index.html' => 'index.html',

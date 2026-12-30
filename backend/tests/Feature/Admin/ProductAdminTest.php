@@ -62,7 +62,7 @@ class ProductAdminTest extends TestCase
                 'specs' => [['label' => 'کشور سازنده', 'value' => 'ایران']],
                 'variants' => [
                     $this->tireVariant('T-90', 1_500_000, ['width' => '90', 'aspect_ratio' => '90', 'rim_diameter' => '17']),
-                    $this->tireVariant('T-100', 1_900_000, ['width' => '100', 'aspect_ratio' => '80', 'rim_diameter' => '17', 'position' => 'rear', 'tube_type' => 'tubeless']),
+                    $this->tireVariant('T-100', 1_900_000, ['width' => '100', 'aspect_ratio' => '80', 'rim_diameter' => '17', 'tube_type' => 'tubeless']),
                 ],
             ])
             ->call('create')
@@ -91,11 +91,10 @@ class ProductAdminTest extends TestCase
 
     public function test_a_tire_without_size_specs_is_not_saved(): void
     {
-        $this->createTire([$this->tireVariant('T-1', 1_000_000, ['width' => null, 'rim_diameter' => null, 'position' => null, 'tube_type' => null])])
+        $this->createTire([$this->tireVariant('T-1', 1_000_000, ['width' => null, 'rim_diameter' => null, 'tube_type' => null])])
             ->assertHasFormErrors([
                 'variants.0.tire.width' => 'required',
                 'variants.0.tire.rim_diameter' => 'required',
-                'variants.0.tire.position' => 'required',
                 'variants.0.tire.tube_type' => 'required',
             ]);
 
@@ -216,12 +215,6 @@ class ProductAdminTest extends TestCase
                 'category_id' => $oils->id,
                 'name' => 'روغن آزمایشی',
                 'slug' => 'test-oil',
-                'oil' => ['engine_type' => null, 'base_type' => null],
-                'variants' => [['sku' => 'OIL-1', 'price' => '450000', 'is_active' => true, 'volume_ml' => null]],
-            ])
-            ->call('create')
-            ->assertHasFormErrors(['oil.engine_type' => 'required', 'oil.base_type' => 'required', 'variants.0.volume_ml' => 'required'])
-            ->fillForm([
                 'oil' => ['engine_type' => '4T', 'base_type' => 'synthetic', 'viscosity' => '10W-40'],
                 'variants' => [['sku' => 'OIL-1', 'price' => '450000', 'is_active' => true, 'volume_ml' => '1000']],
             ])
@@ -460,7 +453,6 @@ class ProductAdminTest extends TestCase
                 'width' => '90',
                 'aspect_ratio' => '90',
                 'rim_diameter' => '17',
-                'position' => 'front',
                 'tube_type' => 'tube',
                 ...$tire,
             ],

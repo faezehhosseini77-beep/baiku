@@ -2,7 +2,6 @@
 
 namespace Database\Factories;
 
-use App\Enums\TirePosition;
 use App\Enums\TubeType;
 use App\Models\ProductVariant;
 use App\Models\TireSpec;
@@ -26,7 +25,6 @@ class TireSpecFactory extends Factory
             'width' => 90,
             'aspect_ratio' => 90,
             'rim_diameter' => 17,
-            'position' => TirePosition::Rear,
             'tube_type' => TubeType::Tube,
             'load_index' => null,
             'speed_rating' => null,

@@ -5,7 +5,6 @@ namespace Tests\Feature\Catalog;
 use App\Enums\CategoryKind;
 use App\Enums\OilBaseType;
 use App\Enums\OilEngineType;
-use App\Enums\TirePosition;
 use App\Enums\TubeType;
 use App\Models\Brand;
 use App\Models\Category;
@@ -37,7 +36,6 @@ class ModelTest extends TestCase
         $this->assertTrue($variant->product->is($product));
         $this->assertInstanceOf(TireSpec::class, $variant->tireSpec);
         $this->assertTrue($variant->tireSpec->variant->is($variant));
-        $this->assertSame(TirePosition::Rear, $variant->tireSpec->position);
         $this->assertSame(TubeType::Tube, $variant->tireSpec->tube_type);
         $this->assertNull($variant->oilVariantSpec);
         $this->assertNull($product->oilSpec);

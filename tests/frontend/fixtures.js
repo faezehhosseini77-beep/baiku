@@ -4,8 +4,7 @@
   VariantResource). Used to check that the mappers give the frontend back exactly
   the objects it uses today.
 */
-const POSITION = { front: "جلو", rear: "عقب" };
-const TUBE = { tube: "تیوب‌دار", tubeless: "بدون تیوب" };
+const TUBE = { tube: "تیوپی", tubeless: "تیوپلس" };
 const OIL_BASE = { mineral: "معدنی", "semi-synthetic": "نیمه‌سنتتیک", synthetic: "تمام‌سنتتیک" };
 const BRAND_SLUGS = { "برند نمونه الف": "demo-brand-1", "برند نمونه ب": "demo-brand-2", "برند نمونه ج": "demo-brand-3" };
 const CATEGORY = {
@@ -33,10 +32,9 @@ export function apiVariant(item) {
       width: item.width,
       aspect_ratio: item.aspect,
       rim_diameter: item.rim,
-      position: item.position,
-      position_label: POSITION[item.position],
       tube_type: item.tubeType,
       tube_type_label: TUBE[item.tubeType],
+      production_date: item.productionDate ?? null,
       load_index: item.loadIndex,
       speed_rating: item.speedRating,
     };

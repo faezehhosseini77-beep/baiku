@@ -3,7 +3,7 @@
 
   فرانت‌اند (کارت‌ها، specs.js، listing.js) با همان فیلدهای src/data کار می‌کند:
     id, category, name, brand, price, inStock, popular, addedAt, image (عکس اصلی یا عکس نمونه),
-    لاستیک: size, width, aspect, rim, position, tubeType, loadIndex, speedRating
+    لاستیک: size, width, aspect, rim, tubeType, productionDate, loadIndex, speedRating
     روغن:   oilType, viscosity, api, jaso, base, volume
   و این فیلدهای جدید از API:
     variantId, sku, maxOrderable (سقف قابل سفارش؛ موجودی دقیق هیچ‌وقت نمی‌آید), brandSlug,
@@ -19,7 +19,6 @@ export const FILTER_KEYS = {
   aspect: "aspect",
   rim: "rim",
   size: "size",
-  position: "position",
   tubeType: "tube_type",
   brand: "brand",
   oilType: "engine_type",
@@ -150,8 +149,8 @@ function variantFields(variant) {
       width: tire.width,
       aspect: tire.aspect_ratio,
       rim: tire.rim_diameter,
-      position: tire.position,
       tubeType: tire.tube_type,
+      productionDate: tire.production_date ?? null,
       loadIndex: tire.load_index,
       speedRating: tire.speed_rating,
     }),
@@ -176,7 +175,7 @@ export function toVariant(variant) {
   return {
     variantId: variant.id,
     sku: variant.sku,
-    label: variant.label,
+    label: variant.label ?? (variantSpec(variant) || variant.sku),
     price: variant.price,
     compareAtPrice: variant.compare_at_price,
     inStock: variant.in_stock,
@@ -210,6 +209,7 @@ export function toCard(product) {
     variantId: variant?.id ?? null,
     sku: variant?.sku ?? null,
     maxOrderable: variant?.max_orderable ?? 0,
+    needsChoice: Boolean(product.in_stock && variant && (variant.price !== (product.price ?? variant.price) || !variant.in_stock)),
     ...variantFields(variant),
     ...oilFields(product.oil),
   };
@@ -265,9 +265,14 @@ export function toFilterOptions(data) {
 
 /* ---------- سبد: پاسخ POST /cart/quote (مرحله‌ی ۷) ---------- */
 
-// متن کوتاه مشخصات یک تنوع برای سبد: سایز لاستیک، حجم روغن، یا برچسب
+// سایز همراه تاریخ تولید، اگر ثبت شده باشد: «90/90-17 — تولید ۱۴۰۴/۰۵»
+export const withDate = (spec, date) => (date ? `${spec} — تولید ${date}` : spec);
+
+// متن کوتاه مشخصات یک تنوع برای سبد: سایز لاستیک (و تاریخ تولیدش)، حجم روغن، یا برچسب
 export function variantSpec(variant) {
-  return variant?.tire?.size ?? variant?.oil?.volume ?? variant?.label ?? "";
+  const tire = variant?.tire;
+  if (tire) return withDate(tire.size, tire.production_date);
+  return variant?.oil?.volume ?? variant?.label ?? "";
 }
 
 /*
@@ -347,7 +352,7 @@ export function toOrder(data) {
       name: item.product_name,
       label: item.variant_label,
       sku: item.sku,
-      spec: item.specs?.tire?.size ?? item.specs?.oil?.volume ?? item.variant_label ?? "",
+      spec: variantSpec({ ...item.specs, label: item.variant_label }),
       specs: item.specs ?? null,
       unitPrice: item.unit_price,
       quantity: item.quantity,

@@ -135,7 +135,7 @@ test("out of stock, reduced and unavailable lines say so and are not buyable", (
   const view = cartView([cartItem({ variantId: 1 }), cartItem({ variantId: 2, qty: 5 }), cartItem({ variantId: 3, title: "کالای قدیمی" })], quote);
 
   assert.deepEqual(view.rows.map((r) => [r.buyable, r.note]), [
-    [false, "ناموجود؛ در سفارش نمی‌آید."],
+    [false, "فعلاً موجودی ندارد و در سفارش نمی‌آید؛ برای خرید تماس بگیرید."],
     [true, "فقط ۲ عدد قابل سفارش است."],
     [false, "این کالا دیگر فروخته نمی‌شود؛ آن را از سبد حذف کنید."],
   ]);
@@ -367,4 +367,12 @@ test("the recipient mobile is filled from the account only into an empty, untouc
   assert.equal(mobilePrefill("", null), null, "guest");
   assert.equal(mobilePrefill("", { name: "x", phone: null, email: "old@example.test" }), null, "old account without a mobile");
   assert.equal(mobilePrefill("", { phone: "021" }), null);
+});
+
+test("the recipient mobile may be typed with +98, 98 or 0098 and is sent in the 09 form", () => {
+  for (const mobile of ["+989123456789", "+98 912 345 6789", "989123456789", "00989123456789", "۰۹۱۲۳۴۵۶۷۸۹", "+۹۸۹۱۲۳۴۵۶۷۸۹"]) {
+    assert.equal("mobile" in validateAddress({ ...ADDRESS, mobile }), false, mobile);
+    assert.equal(addressPayload({ ...ADDRESS, mobile }).recipient_phone, "09123456789", mobile);
+  }
+  for (const mobile of ["", "+98912345678", "+971501234567", "98212345678", "0912345678x"]) assert.ok(validateAddress({ ...ADDRESS, mobile }).mobile, mobile);
 });

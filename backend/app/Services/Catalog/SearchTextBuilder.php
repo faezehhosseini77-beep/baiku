@@ -120,11 +120,11 @@ class SearchTextBuilder
 
         if ($kind === CategoryKind::Oil && $product->oilSpec !== null) {
             $oil = $product->oilSpec;
-            $parts[] = $oil->engine_type->value;
+            $parts[] = $oil->engine_type?->value;
             $parts[] = $oil->viscosity;
             $parts[] = $oil->api_grade !== null ? 'API '.$oil->api_grade : null;
             $parts[] = $oil->jaso_grade !== null ? 'JASO '.$oil->jaso_grade : null;
-            $parts[] = $oil->base_type->label();
+            $parts[] = $oil->base_type?->label();
         }
 
         foreach ($product->activeVariants as $variant) {
@@ -149,7 +149,6 @@ class SearchTextBuilder
                 $tire->displayWidth(),
                 $tire->aspect_ratio !== null ? (string) $tire->aspect_ratio : null,
                 'رینگ '.$tire->rim_diameter,
-                $tire->position->label(),
                 $tire->tube_type->label(),
             );
         }

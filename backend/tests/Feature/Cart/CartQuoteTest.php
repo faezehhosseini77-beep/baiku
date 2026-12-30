@@ -69,7 +69,7 @@ class CartQuoteTest extends TestCase
                     ['variant_id', 'status', 'status_label', 'requested_quantity', 'quantity', 'unit_price', 'line_total',
                         'product' => ['id', 'slug', 'name', 'kind', 'is_demo', 'image'],
                         'variant' => ['id', 'sku', 'label', 'price', 'compare_at_price', 'in_stock', 'max_orderable',
-                            'tire' => ['size', 'width', 'aspect_ratio', 'rim_diameter', 'position', 'position_label', 'tube_type', 'tube_type_label', 'load_index', 'speed_rating']]],
+                            'tire' => ['size', 'width', 'aspect_ratio', 'rim_diameter', 'tube_type', 'tube_type_label', 'production_date', 'load_index', 'speed_rating']]],
                     ['variant_id', 'status', 'status_label', 'requested_quantity', 'quantity'],
                 ],
                 'subtotal', 'shipping_options', 'shipping_method', 'shipping_total', 'discount_total', 'grand_total', 'orderable', 'has_changes',

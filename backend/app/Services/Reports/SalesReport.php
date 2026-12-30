@@ -215,7 +215,7 @@ final class SalesReport
     public static function lowStock(): Builder
     {
         return ProductVariant::query()
-            ->with('product')
+            ->with(['product', 'tireSpec'])
             ->where('is_active', true)
             ->whereHas('product', fn (Builder $product) => $product->where('is_active', true))
             ->where('stock_quantity', '<=', (int) config('catalog.low_stock_threshold'));

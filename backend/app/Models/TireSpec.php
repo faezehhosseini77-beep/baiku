@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Enums\TirePosition;
 use App\Enums\TubeType;
 use Database\Factories\TireSpecFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -16,8 +15,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'width',
     'aspect_ratio',
     'rim_diameter',
-    'position',
     'tube_type',
+    'production_date',
     'load_index',
     'speed_rating',
 ])]
@@ -43,7 +42,6 @@ class TireSpec extends Model
             'width' => 'decimal:2',
             'aspect_ratio' => 'integer',
             'rim_diameter' => 'integer',
-            'position' => TirePosition::class,
             'tube_type' => TubeType::class,
         ];
     }

@@ -122,7 +122,7 @@ class LargeCatalog
                     $label = $inch ? "{$width}-{$rim}" : "{$width}/{$aspect}-{$rim}";
                     $rows['tire_specs'][] = [
                         'variant_id' => $variantId, 'size' => $label, 'width' => $width, 'aspect_ratio' => $aspect,
-                        'rim_diameter' => $rim, 'position' => mt_rand(0, 1) ? 'front' : 'rear',
+                        'rim_diameter' => $rim,
                         'tube_type' => mt_rand(0, 1) ? 'tube' : 'tubeless', 'load_index' => null, 'speed_rating' => null,
                     ];
                 } elseif ($kind === 'oil') {

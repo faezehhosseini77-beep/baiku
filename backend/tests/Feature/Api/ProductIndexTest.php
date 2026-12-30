@@ -17,12 +17,12 @@ use Tests\TestCase;
  * whose variants are arranged so that two conditions can each match *some*
  * variant of a product without matching the *same* variant:
  *
- * alpha  A1  90/90-17  front tube      1,000,000  stock 0
- *        A2  100/80-17 rear  tubeless  2,000,000  stock 5
- *        A3  90/90-18  rear  tube        500,000  stock 5  INACTIVE
- * beta   B1  90/90-17  rear  tube      1,500,000  stock 3
- *        B2  90/90-17  front tube      1,200,000  stock 0
- * gamma  G1  2.75-17   front tube        800,000  stock 2   (inch size, no aspect)
+ * alpha  A1  90/90-17  tube      1,000,000  stock 0
+ *        A2  100/80-17 tubeless  2,000,000  stock 5
+ *        A3  90/90-18  tube        500,000  stock 5  INACTIVE
+ * beta   B1  90/90-17  tubeless  1,500,000  stock 3
+ *        B2  90/90-17  tube      1,200,000  stock 0
+ * gamma  G1  2.75-17   tube        800,000  stock 2   (inch size, no aspect)
  */
 class ProductIndexTest extends TestCase
 {
@@ -39,16 +39,16 @@ class ProductIndexTest extends TestCase
         $this->lab = Category::factory()->tire()->create(['slug' => 'lab', 'sort_order' => 9]);
 
         $this->tire('alpha', [
-            ['A1', '90/90-17', 90, 90, 17, 'front', 'tube', 1_000_000, 0],
-            ['A2', '100/80-17', 100, 80, 17, 'rear', 'tubeless', 2_000_000, 5],
-            ['A3', '90/90-18', 90, 90, 18, 'rear', 'tube', 500_000, 5, false],
+            ['A1', '90/90-17', 90, 90, 17, 'tube', 1_000_000, 0],
+            ['A2', '100/80-17', 100, 80, 17, 'tubeless', 2_000_000, 5],
+            ['A3', '90/90-18', 90, 90, 18, 'tube', 500_000, 5, false],
         ], sales: 30);
         $this->tire('beta', [
-            ['B1', '90/90-17', 90, 90, 17, 'rear', 'tube', 1_500_000, 3],
-            ['B2', '90/90-17', 90, 90, 17, 'front', 'tube', 1_200_000, 0],
+            ['B1', '90/90-17', 90, 90, 17, 'tubeless', 1_500_000, 3],
+            ['B2', '90/90-17', 90, 90, 17, 'tube', 1_200_000, 0],
         ], sales: 20);
         $this->tire('gamma', [
-            ['G1', '2.75-17', 2.75, null, 17, 'front', 'tube', 800_000, 2],
+            ['G1', '2.75-17', 2.75, null, 17, 'tube', 800_000, 2],
         ], sales: 10);
     }
 
@@ -58,7 +58,7 @@ class ProductIndexTest extends TestCase
     {
         // alpha has a width-90 variant (A1, front) and a rear variant (A2, width 100),
         // and A3 is width 90 + rear but inactive: alpha must not match.
-        $this->assertSame(['beta'], $this->slugs('category=lab&filter[width]=90&filter[position]=rear'));
+        $this->assertSame(['beta'], $this->slugs('category=lab&filter[width]=90&filter[tube_type]=tubeless'));
     }
 
     public function test_spec_price_and_stock_filters_must_match_the_same_variant(): void
@@ -83,8 +83,8 @@ class ProductIndexTest extends TestCase
     public function test_values_of_one_filter_are_or_and_different_filters_are_and(): void
     {
         $this->assertSame(['alpha', 'beta'], $this->slugs('category=lab&filter[width][]=90&filter[width][]=100&sort=popular'));
-        $this->assertSame(['alpha'], $this->slugs('category=lab&filter[width][]=90&filter[width][]=100&filter[tube_type]=tubeless'));
-        $this->assertSame(['alpha', 'beta', 'gamma'], $this->slugs('category=lab&filter[position][]=front&filter[position][]=rear'));
+        $this->assertSame(['alpha', 'beta'], $this->slugs('category=lab&filter[width][]=90&filter[width][]=100&filter[tube_type]=tubeless'));
+        $this->assertSame(['alpha', 'beta', 'gamma'], $this->slugs('category=lab&filter[tube_type][]=tube&filter[tube_type][]=tubeless'));
     }
 
     public function test_inch_sizes_and_persian_digits(): void
@@ -146,7 +146,7 @@ class ProductIndexTest extends TestCase
 
     public function test_price_is_the_lowest_price_among_matching_variants(): void
     {
-        $this->assertSame(['alpha' => 2_000_000, 'beta' => 1_500_000], $this->prices('category=lab&filter[position]=rear'));
+        $this->assertSame(['alpha' => 2_000_000, 'beta' => 1_500_000], $this->prices('category=lab&filter[tube_type]=tubeless'));
         $this->assertSame(['alpha' => 2_000_000, 'beta' => 1_500_000, 'gamma' => 800_000], $this->prices('category=lab&in_stock=1'));
         $this->assertSame(['alpha' => 2_000_000, 'beta' => 1_200_000], $this->prices('category=lab&price_min=1100000'));
         $this->assertSame(['alpha' => 1_000_000, 'beta' => 1_200_000], $this->prices('category=lab&filter[width]=90'));
@@ -154,7 +154,7 @@ class ProductIndexTest extends TestCase
 
     public function test_primary_variant_is_the_first_matching_variant(): void
     {
-        $cards = $this->cards('category=lab&filter[position]=rear');
+        $cards = $this->cards('category=lab&filter[tube_type]=tubeless');
 
         $this->assertSame('LAB-A2', $cards['alpha']['primary_variant']['sku']);
         $this->assertSame('100/80-17', $cards['alpha']['primary_variant']['tire']['size']);
@@ -167,10 +167,10 @@ class ProductIndexTest extends TestCase
     public function test_price_sort_uses_the_matching_price(): void
     {
         // Without filters alpha (1,000,000) is cheaper than beta (1,200,000);
-        // among rear variants alpha (2,000,000) is more expensive than beta (1,500,000).
+        // among tubeless variants alpha (2,000,000) is more expensive than beta (1,500,000).
         $this->assertSame(['gamma', 'alpha', 'beta'], $this->slugs('category=lab&sort=price_asc'));
-        $this->assertSame(['beta', 'alpha'], $this->slugs('category=lab&filter[position]=rear&sort=price_asc'));
-        $this->assertSame(['alpha', 'beta'], $this->slugs('category=lab&filter[position]=rear&sort=price_desc'));
+        $this->assertSame(['beta', 'alpha'], $this->slugs('category=lab&filter[tube_type]=tubeless&sort=price_asc'));
+        $this->assertSame(['alpha', 'beta'], $this->slugs('category=lab&filter[tube_type]=tubeless&sort=price_desc'));
     }
 
     /* ---------- demo data, oils, brands, categories ---------- */
@@ -207,8 +207,8 @@ class ProductIndexTest extends TestCase
     {
         $sport = Category::factory()->childOf($this->lab)->create(['slug' => 'lab-sport']);
         $old = Category::factory()->childOf($this->lab)->inactive()->create(['slug' => 'lab-old']);
-        $this->tire('delta', [['D1', '120/70-17', 120, 70, 17, 'front', 'tubeless', 3_000_000, 1]], category: $sport);
-        $this->tire('epsilon', [['E1', '130/70-17', 130, 70, 17, 'rear', 'tubeless', 3_100_000, 1]], category: $old);
+        $this->tire('delta', [['D1', '120/70-17', 120, 70, 17, 'tubeless', 3_000_000, 1]], category: $sport);
+        $this->tire('epsilon', [['E1', '130/70-17', 130, 70, 17, 'tubeless', 3_100_000, 1]], category: $old);
         Product::query()->where('slug', 'gamma')->update(['is_active' => false]);
 
         $this->assertSame(['alpha', 'beta', 'delta'], collect($this->slugs('category=lab'))->sort()->values()->all());
@@ -329,7 +329,7 @@ class ProductIndexTest extends TestCase
             'price_min=-1' => 'price_min',
             'in_stock=yes' => 'in_stock',
             'per_page=49' => 'per_page',
-            'category=tires&filter[position]=middle' => 'filter.position.0',
+            'category=tires&filter[tube_type]=middle' => 'filter.tube_type.0',
             'category=tires&filter[rim]=abc' => 'filter.rim.0',
             'category=oils&filter[volume]=big' => 'filter.volume.0',
             'category=tires&filter[rim][a]=17' => 'filter.rim',
@@ -374,7 +374,7 @@ class ProductIndexTest extends TestCase
     /* ---------- helpers ---------- */
 
     /**
-     * @param  array<int, array<int, mixed>>  $variants  [code, size, width, aspect, rim, position, tube, price, stock, active?]
+     * @param  array<int, array<int, mixed>>  $variants  [code, size, width, aspect, rim, tube, price, stock, active?]
      */
     private function tire(string $slug, array $variants, int $sales = 0, ?Category $category = null): Product
     {
@@ -386,17 +386,16 @@ class ProductIndexTest extends TestCase
             'variants' => array_map(fn (array $v) => [
                 'sku' => 'LAB-'.$v[0],
                 'label' => $v[1],
-                'price' => $v[7],
-                'stock_quantity' => $v[8],
-                'is_active' => $v[9] ?? true,
+                'price' => $v[6],
+                'stock_quantity' => $v[7],
+                'is_active' => $v[8] ?? true,
                 'sort_order' => (int) substr($v[0], 1),
                 'tire' => [
                     'size' => $v[1],
                     'width' => $v[2],
                     'aspect_ratio' => $v[3],
                     'rim_diameter' => $v[4],
-                    'position' => $v[5],
-                    'tube_type' => $v[6],
+                    'tube_type' => $v[5],
                 ],
             ], $variants),
         ]);

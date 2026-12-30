@@ -3,7 +3,6 @@
 namespace Tests\Feature\Catalog;
 
 use App\Enums\OilEngineType;
-use App\Enums\TirePosition;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
@@ -40,7 +39,6 @@ class ProductWriterTest extends TestCase
         $variant = $product->variants()->where('sku', 'T-90')->first();
         $this->assertSame(1_500_000, $variant->price);
         $this->assertSame('90/90-17', $variant->tireSpec->size);
-        $this->assertSame(TirePosition::Rear, $variant->tireSpec->position);
 
         $this->assertStringContainsString('kenda', $product->search_text);
         $this->assertStringContainsString('لاستیک عقب', $product->search_text);
@@ -188,8 +186,8 @@ class ProductWriterTest extends TestCase
         $this->assertValidationError('variants.0.volume_ml', fn () => $this->writer->create($payload));
 
         $payload = $this->tirePayload($category);
-        $payload['variants'][0]['tire']['position'] = 'middle';
-        $this->assertValidationError('variants.0.tire.position', fn () => $this->writer->create($payload));
+        $payload['variants'][0]['tire']['tube_type'] = 'middle';
+        $this->assertValidationError('variants.0.tire.tube_type', fn () => $this->writer->create($payload));
     }
 
     public function test_the_tire_size_label_must_match_its_parts(): void
@@ -224,7 +222,7 @@ class ProductWriterTest extends TestCase
         $this->assertNull(TireSize::format('27.5', null, '17'));
     }
 
-    public function test_oil_products_need_oil_specs_and_volumes(): void
+    public function test_oil_specs_and_volume_are_optional_but_checked(): void
     {
         $category = Category::factory()->oil()->create();
 
@@ -233,12 +231,28 @@ class ProductWriterTest extends TestCase
         $this->assertValidationError('oil', fn () => $this->writer->create($payload));
 
         $payload = $this->oilPayload($category);
-        unset($payload['variants'][0]['volume_ml']);
+        $payload['variants'][0]['volume_ml'] = 0;
         $this->assertValidationError('variants.0.volume_ml', fn () => $this->writer->create($payload));
 
         $payload = $this->oilPayload($category);
         $payload['oil']['engine_type'] = '3T';
         $this->assertValidationError('oil.engine_type', fn () => $this->writer->create($payload));
+
+        $payload = $this->oilPayload($category);
+        $payload['oil'] = array_fill_keys(['engine_type', 'viscosity', 'api_grade', 'jaso_grade', 'base_type'], null);
+        $payload['variants'][0]['volume_ml'] = null;
+        $oil = $this->writer->create($payload);
+        $variant = $oil->variants()->where('sku', 'O-1')->sole();
+        $this->assertNull($oil->oilSpec->engine_type);
+        $this->assertNull($variant->oilVariantSpec);
+
+        // Given later, then taken away again.
+        $payload['variants'][0]['volume_ml'] = 1000;
+        $this->writer->update($oil, $payload);
+        $this->assertSame(1000, $variant->fresh()->oilVariantSpec->volume_ml);
+        $payload['variants'][0]['volume_ml'] = null;
+        $this->writer->update($oil->fresh(), $payload);
+        $this->assertNull($variant->fresh()->oilVariantSpec);
     }
 
     public function test_parts_reject_tire_and_oil_fields(): void
@@ -261,7 +275,7 @@ class ProductWriterTest extends TestCase
         $payload = $this->tirePayload($category);
         $payload['name'] = 'Kenda K761';
         $payload['variants'][0]['price'] = 1_650_000;
-        $payload['variants'][0]['tire']['position'] = 'front';
+        $payload['variants'][0]['tire']['production_date'] = '1404/05';
         $payload['variants'][] = [
             'sku' => 'T-100',
             'price' => 1_900_000,
@@ -272,7 +286,6 @@ class ProductWriterTest extends TestCase
                 'width' => 100,
                 'aspect_ratio' => 80,
                 'rim_diameter' => 17,
-                'position' => 'rear',
                 'tube_type' => 'tubeless',
             ],
         ];
@@ -282,7 +295,7 @@ class ProductWriterTest extends TestCase
         $variant = $updated->variants()->where('sku', 'T-90')->first();
         $this->assertSame($variantId, $variant->id);
         $this->assertSame(1_650_000, $variant->price);
-        $this->assertSame(TirePosition::Front, $variant->tireSpec->position);
+        $this->assertSame('1404/05', $variant->tireSpec->production_date);
         $this->assertCount(3, $updated->variants);
         $this->assertStringContainsString('k761', $updated->search_text);
         $this->assertStringNotContainsString('k270', $updated->search_text);
@@ -307,7 +320,7 @@ class ProductWriterTest extends TestCase
             'stock_quantity' => 7,
             'is_active' => true,
             'sort_order' => 2,
-            'tire' => ['size' => '100/80-17', 'width' => 100, 'aspect_ratio' => 80, 'rim_diameter' => 17, 'position' => 'rear', 'tube_type' => 'tubeless'],
+            'tire' => ['size' => '100/80-17', 'width' => 100, 'aspect_ratio' => 80, 'rim_diameter' => 17, 'tube_type' => 'tubeless'],
         ];
         $this->writer->update($product, $payload);
 
@@ -426,7 +439,6 @@ class ProductWriterTest extends TestCase
                         'width' => 90,
                         'aspect_ratio' => 90,
                         'rim_diameter' => 17,
-                        'position' => 'rear',
                         'tube_type' => 'tube',
                     ],
                 ],
@@ -440,7 +452,6 @@ class ProductWriterTest extends TestCase
                         'width' => 2.75,
                         'aspect_ratio' => null,
                         'rim_diameter' => 17,
-                        'position' => 'front',
                         'tube_type' => 'tube',
                     ],
                 ],

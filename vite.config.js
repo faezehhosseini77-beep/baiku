@@ -36,6 +36,7 @@ export default defineConfig({
         guide: page('guide.html'),
         parts: page('parts.html'),
         accessories: page('accessories.html'),
+        others: page('others.html'),
         about: page('about.html'),
         contact: page('contact.html'),
         terms: page('terms.html'),

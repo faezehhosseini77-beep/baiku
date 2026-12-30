@@ -24,7 +24,7 @@ enum CartLineStatus: string
         return match ($this) {
             self::Ok => 'موجود',
             self::Unavailable => 'دیگر فروخته نمی‌شود',
-            self::OutOfStock => 'ناموجود',
+            self::OutOfStock => 'تماس بگیرید',
             self::QuantityReduced => 'تعداد کمتر از درخواست',
         };
     }

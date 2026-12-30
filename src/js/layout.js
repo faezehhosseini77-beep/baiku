@@ -14,10 +14,11 @@ export const CATEGORIES = [
   { label: "روغن", href: page("oils.html"), mark: "油" },
   { label: "قطعات یدکی موتور", href: page("parts.html"), mark: "部" },
   { label: "اکسسوری", href: page("accessories.html"), mark: "装" },
+  { label: "سایر کالاها", href: page("others.html"), mark: "他" },
 ];
 
 const current = pageName(location.pathname);
-const inCategory = ["tires.html", "oils.html", "parts.html", "accessories.html", "product.html"].includes(current);
+const inCategory = ["tires.html", "oils.html", "parts.html", "accessories.html", "others.html", "product.html"].includes(current);
 
 /* ---------- لوگوی BAIKU ----------
    فایل لوگو: src/image/logo.png (نسبت اصلی ۶۴۰×۳۴۵ حفظ می‌شود؛ فقط ارتفاع تعیین می‌شود و عرض خودکار است).
@@ -81,7 +82,7 @@ const header = `
           </div>
           <a href="${page("account.html")}" id="account-orders" role="menuitem" class="flex items-center w-full px-4 h-11 text-sm text-right hover:bg-bk-red hover:text-white transition border-b border-bk-line">سفارش‌های من</a>
           <button type="button" id="account-logout" role="menuitem" class="w-full px-4 h-11 text-sm text-right hover:bg-bk-red hover:text-white transition cursor-pointer disabled:opacity-50 disabled:cursor-wait">خروج از حساب</button>
-          <p id="account-error" role="alert" class="hidden px-4 pb-3 text-[11px] text-bk-red"></p>
+          <p id="account-error" role="alert" class="hidden px-4 pb-3 text-[11px] font-bold text-bk-error"></p>
         </div>
       </div>
       <button type="button" data-open="cart" class="relative ${iconBtn}" aria-label="سبد خرید">

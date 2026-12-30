@@ -5,11 +5,11 @@ namespace App\Filament\Resources\Products;
 use App\Enums\CategoryKind;
 use App\Enums\OilBaseType;
 use App\Enums\OilEngineType;
-use App\Enums\TirePosition;
 use App\Enums\TubeType;
 use App\Filament\Resources\Products\Pages\CreateProduct;
 use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Filament\Resources\Products\Pages\ListProducts;
+use App\Filament\Support\PriceInput;
 use App\Models\Category;
 use App\Models\Product;
 use App\Services\Catalog\ProductWriter;
@@ -140,7 +140,7 @@ class ProductResource extends Resource
         return Section::make('۲. مشخصات')
             ->description(fn (Get $get, ?Product $record) => match (self::kind($get, $record)) {
                 CategoryKind::Tire => 'سایز هر لاستیک در بخش «تنوع‌ها» برای هر تنوع جداگانه وارد می‌شود.',
-                CategoryKind::Oil => 'مشخصات روغن برای همهٔ حجم‌ها یکی است؛ حجم هر تنوع در بخش «تنوع‌ها» می‌آید.',
+                CategoryKind::Oil => 'همه اختیاری است؛ هر کدام وارد شود، در صفحهٔ محصول و فیلترهای سایت می‌آید. حجم هر تنوع در بخش «تنوع‌ها» است.',
                 null => 'ابتدا دسته را انتخاب کنید.',
                 default => 'برای این نوع دسته فقط مشخصات نمایشی لازم است.',
             })
@@ -151,12 +151,10 @@ class ProductResource extends Resource
                     ->schema([
                         Select::make('engine_type')
                             ->label('نوع موتور')
-                            ->options(self::enumOptions(OilEngineType::class))
-                            ->required(),
+                            ->options(self::enumOptions(OilEngineType::class)),
                         Select::make('base_type')
                             ->label('پایه')
-                            ->options(self::enumOptions(OilBaseType::class))
-                            ->required(),
+                            ->options(self::enumOptions(OilBaseType::class)),
                         TextInput::make('viscosity')
                             ->label('گرانروی')
                             ->maxLength(20)
@@ -226,24 +224,16 @@ class ProductResource extends Resource
                             ->label('عنوان تنوع')
                             ->maxLength(255)
                             ->placeholder(fn (Get $get, ?Product $record) => self::kind($get, $record, '../../') === CategoryKind::Tire ? 'خالی = سایز' : null),
-                        TextInput::make('price')
+                        PriceInput::make('price')
                             ->label('قیمت (تومان)')
-                            ->required()
-                            ->integer()
-                            ->minValue(0)
-                            ->maxValue(9_999_999_999),
-                        TextInput::make('compare_at_price')
-                            ->label('قیمت قبل از تخفیف')
-                            ->integer()
-                            ->minValue(0)
-                            ->maxValue(9_999_999_999),
-                        TextInput::make('cost_price')
+                            ->required(),
+                        PriceInput::make('compare_at_price')
+                            ->label('قیمت قبل از تخفیف'),
+                        PriceInput::make('cost_price')
                             ->label('قیمت خرید (تومان)')
-                            ->helperText('اختیاری؛ فقط مدیر می‌بیند. سود سفارش‌های بعدی با آن حساب می‌شود.')
+                            ->note('اختیاری؛ فقط مدیر می‌بیند. سود سفارش‌های بعدی با آن حساب می‌شود.')
                             ->visible(fn () => ProductFormData::seesCosts())
-                            ->integer()
-                            ->minValue(1)
-                            ->maxValue(9_999_999_999),
+                            ->minValue(1),
                         TextInput::make('stock_quantity')
                             ->label('موجودی')
                             // Saved variants: only the stock page changes the count (StockAdjuster),
@@ -259,7 +249,7 @@ class ProductResource extends Resource
                             ->integer()
                             ->minValue(1)
                             ->maxValue(100_000)
-                            ->required()
+                            ->helperText('اختیاری؛ اگر وارد شود، در فیلتر «حجم» سایت می‌آید.')
                             ->visible(fn (Get $get, ?Product $record) => self::kind($get, $record, '../../') === CategoryKind::Oil),
                         Toggle::make('is_active')
                             ->label('فعال')
@@ -335,14 +325,15 @@ class ProductResource extends Resource
                 TextEntry::make('size_preview')
                     ->label('سایز')
                     ->state(fn (Get $get) => TireSize::format($get('width'), $get('aspect_ratio'), $get('rim_diameter')) ?? '—'),
-                Select::make('position')
-                    ->label('محل نصب')
-                    ->options(self::enumOptions(TirePosition::class))
-                    ->required(),
                 Select::make('tube_type')
                     ->label('نوع')
                     ->options(self::enumOptions(TubeType::class))
                     ->required(),
+                TextInput::make('production_date')
+                    ->label('تاریخ تولید')
+                    ->maxLength(30)
+                    ->placeholder('مثلاً ۱۴۰۴/۰۵ یا 25/2024')
+                    ->helperText('اختیاری. برای تاریخ دیگر با قیمت دیگر، یک تنوع تازه بسازید.'),
                 TextInput::make('load_index')
                     ->label('شاخص بار')
                     ->maxLength(5),
@@ -469,7 +460,9 @@ class ProductResource extends Resource
     private static function variantTitle(array $state): string
     {
         $size = TireSize::format($state['tire']['width'] ?? null, $state['tire']['aspect_ratio'] ?? null, $state['tire']['rim_diameter'] ?? null);
+        $date = $state['tire']['production_date'] ?? null;
         $title = $state['label'] ?: $size ?: (filled($state['volume_ml'] ?? null) ? $state['volume_ml'].' ml' : null) ?: ($state['sku'] ?? 'تنوع جدید');
+        $title .= filled($date) ? " — تولید {$date}" : '';
 
         return empty($state['is_active']) ? "{$title} (بایگانی)" : $title;
     }

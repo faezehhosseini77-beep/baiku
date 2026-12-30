@@ -28,7 +28,7 @@ class CategoryFiltersTest extends TestCase
         $data = $this->filters('tires');
 
         $this->assertSame('tires', $data['category']['slug']);
-        $this->assertSame(['width', 'aspect', 'rim', 'size', 'position', 'tube_type', 'brand'], array_column($data['groups'], 'key'));
+        $this->assertSame(['width', 'aspect', 'rim', 'size', 'tube_type', 'brand'], array_column($data['groups'], 'key'));
         $this->assertSame($tires->count(), $data['total']);
         $this->assertSame($tires->where('inStock', true)->count(), $data['in_stock']);
         $this->assertSame(['min' => $tires->min('price'), 'max' => $tires->max('price')], $data['price']);
@@ -42,7 +42,7 @@ class CategoryFiltersTest extends TestCase
         $this->assertSame($this->countsFrom($tires, 'tubeType'), $this->counts($groups['tube_type']));
 
         $tube = array_column($groups['tube_type']['values'], 'label', 'value');
-        $this->assertSame('تیوب‌دار', $tube['tube'] ?? null);
+        $this->assertSame('تیوپی', $tube['tube'] ?? null);
 
         $widths = array_column($groups['width']['values'], 'value');
         $this->assertSame($widths, collect($widths)->sortBy(fn ($w) => (float) $w)->values()->all(), 'widths sort as numbers');
@@ -134,8 +134,8 @@ class CategoryFiltersTest extends TestCase
 
     public function test_query_count_is_fixed_per_kind(): void
     {
-        // category, children, summary, 6 tire groups, brand
-        $this->assertSame(10, $this->queriesFor('/api/v1/categories/tires/filters'));
+        // category, children, summary, 5 tire groups, brand
+        $this->assertSame(9, $this->queriesFor('/api/v1/categories/tires/filters'));
         // category, children, summary, 5 oil-spec groups + volume, brand
         $this->assertSame(10, $this->queriesFor('/api/v1/categories/oils/filters'));
     }
@@ -182,7 +182,7 @@ class CategoryFiltersTest extends TestCase
             'slug' => $slug,
             'variants' => [
                 ['sku' => strtoupper($slug).'-1', 'price' => 1_000_000, 'stock_quantity' => 1, 'is_active' => true, 'tire' => [
-                    'size' => '80/90-17', 'width' => 80, 'aspect_ratio' => 90, 'rim_diameter' => 17, 'position' => 'rear', 'tube_type' => 'tube',
+                    'size' => '80/90-17', 'width' => 80, 'aspect_ratio' => 90, 'rim_diameter' => 17, 'tube_type' => 'tube',
                 ]],
             ],
         ]);
@@ -195,7 +195,7 @@ class CategoryFiltersTest extends TestCase
         [$width, $rest] = explode('/', $size);
         [$aspect, $rim] = explode('-', $rest);
         $variant->tireSpec()->create([
-            'size' => $size, 'width' => $width, 'aspect_ratio' => $aspect, 'rim_diameter' => $rim, 'position' => 'rear', 'tube_type' => 'tube',
+            'size' => $size, 'width' => $width, 'aspect_ratio' => $aspect, 'rim_diameter' => $rim, 'tube_type' => 'tube',
         ]);
     }
 

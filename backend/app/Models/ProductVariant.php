@@ -65,6 +65,17 @@ class ProductVariant extends Model
         return $this->hasMany(OrderItem::class, 'variant_id');
     }
 
+    /**
+     * The label with the tire's production date, which is what tells apart two variants of the
+     * same size («90/90-17 — تولید ۱۴۰۴/۰۵»). Needs tireSpec loaded.
+     */
+    public function fullLabel(): ?string
+    {
+        $date = $this->tireSpec?->production_date;
+
+        return implode(' — ', array_filter([$this->label, $date === null ? null : "تولید {$date}"])) ?: null;
+    }
+
     public function isInStock(): bool
     {
         return $this->is_active && $this->stock_quantity > 0;

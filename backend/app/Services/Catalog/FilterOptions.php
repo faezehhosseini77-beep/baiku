@@ -5,7 +5,6 @@ namespace App\Services\Catalog;
 use App\Enums\CategoryKind;
 use App\Enums\OilBaseType;
 use App\Enums\OilEngineType;
-use App\Enums\TirePosition;
 use App\Enums\TubeType;
 use App\Models\Category;
 use App\Models\OilVariantSpec;
@@ -80,8 +79,7 @@ class FilterOptions
             $this->group('aspect', 'فاق (نسبت ارتفاع)', $this->plainValues($tire(), 't.aspect_ratio')),
             $this->group('rim', 'قطر رینگ (اینچ)', $this->plainValues($tire(), 't.rim_diameter')),
             $this->group('size', 'سایز کامل', $this->plainValues($tire(), 't.size')),
-            $this->group('position', 'جلو / عقب', $this->enumValues($tire(), 't.position', TirePosition::class)),
-            $this->group('tube_type', 'تیوب‌دار / بدون تیوب', $this->enumValues($tire(), 't.tube_type', TubeType::class)),
+            $this->group('tube_type', 'تیوپی / تیوپلس', $this->enumValues($tire(), 't.tube_type', TubeType::class)),
             $this->brandGroup($ids),
         ];
     }

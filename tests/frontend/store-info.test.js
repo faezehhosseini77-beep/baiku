@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { STORE } from "../../src/js/store-info.js";
-import { stockBadge } from "../../src/js/utils.js";
+import { callButton, stockBadge } from "../../src/js/utils.js";
 
 const read = (file) => readFileSync(file, "utf8");
 const pages = readdirSync(".").filter((f) => f.endsWith(".html"));
@@ -53,5 +53,12 @@ test("every page has the tab icon, and the panel uses the same files", () => {
 
 test("the stock badge: black text, only the background changes", () => {
   assert.match(stockBadge(true), /text-bk-ink bg-bk-in-stock">موجود</);
-  assert.match(stockBadge(false), /text-bk-ink bg-bk-out-stock">ناموجود</);
+  assert.match(stockBadge(false), /text-bk-ink bg-bk-out-stock">تماس بگیرید</);
+});
+
+test("the support numbers are callable, in the given order, and out-of-stock buttons open them", () => {
+  assert.deepEqual(STORE.supportPhones.map((p) => p.label), ["09122495651", "09122451258"]);
+  for (const { label, href } of STORE.supportPhones) assert.equal(href, `tel:+98${label.slice(1)}`);
+  assert.match(callButton("h-10"), /^<button type="button" data-open-support class="h-10 [^"]*bg-bk-out-stock text-bk-ink[^>]*>تماس بگیرید</);
+  assert.match(read("src/js/common.js"), /import "\.\/support\.js"/);
 });

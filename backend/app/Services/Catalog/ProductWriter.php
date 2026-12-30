@@ -5,7 +5,6 @@ namespace App\Services\Catalog;
 use App\Enums\CategoryKind;
 use App\Enums\OilBaseType;
 use App\Enums\OilEngineType;
-use App\Enums\TirePosition;
 use App\Enums\TubeType;
 use App\Models\Category;
 use App\Models\Product;
@@ -70,8 +69,8 @@ class ProductWriter
         'width',
         'aspect_ratio',
         'rim_diameter',
-        'position',
         'tube_type',
+        'production_date',
         'load_index',
         'speed_rating',
     ];
@@ -97,8 +96,8 @@ class ProductWriter
         'variants.*.tire.width' => 'پهنا',
         'variants.*.tire.aspect_ratio' => 'نسبت ابعاد',
         'variants.*.tire.rim_diameter' => 'قطر رینگ',
-        'variants.*.tire.position' => 'محل نصب',
         'variants.*.tire.tube_type' => 'نوع لاستیک',
+        'variants.*.tire.production_date' => 'تاریخ تولید',
         'oil.engine_type' => 'نوع موتور',
         'oil.base_type' => 'پایه',
     ];
@@ -220,20 +219,20 @@ class ProductWriter
                 'variants.*.tire.width' => ['required', 'numeric', 'gt:0', 'max:999.99'],
                 'variants.*.tire.aspect_ratio' => ['present', 'nullable', 'integer', 'between:1,255'],
                 'variants.*.tire.rim_diameter' => ['required', 'integer', 'between:1,255'],
-                'variants.*.tire.position' => ['required', Rule::enum(TirePosition::class)],
                 'variants.*.tire.tube_type' => ['required', Rule::enum(TubeType::class)],
+                'variants.*.tire.production_date' => ['sometimes', 'nullable', 'string', 'max:30'],
                 'variants.*.tire.load_index' => ['sometimes', 'nullable', 'string', 'max:5'],
                 'variants.*.tire.speed_rating' => ['sometimes', 'nullable', 'string', 'max:3'],
             ],
             CategoryKind::Oil => [
                 'oil' => [$required, 'array'],
-                'oil.engine_type' => ['required_with:oil', Rule::enum(OilEngineType::class)],
+                'oil.engine_type' => ['sometimes', 'nullable', Rule::enum(OilEngineType::class)],
                 'oil.viscosity' => ['sometimes', 'nullable', 'string', 'max:20'],
                 'oil.api_grade' => ['sometimes', 'nullable', 'string', 'max:10'],
                 'oil.jaso_grade' => ['sometimes', 'nullable', 'string', 'max:10'],
-                'oil.base_type' => ['required_with:oil', Rule::enum(OilBaseType::class)],
+                'oil.base_type' => ['sometimes', 'nullable', Rule::enum(OilBaseType::class)],
                 'variants.*.tire' => ['prohibited'],
-                'variants.*.volume_ml' => ['required', 'integer', 'min:1'],
+                'variants.*.volume_ml' => ['sometimes', 'nullable', 'integer', 'min:1'],
             ],
             default => [
                 'oil' => ['prohibited'],
@@ -322,8 +321,11 @@ class ProductWriter
                 $variant->tireSpec()->updateOrCreate([], Arr::only($data['tire'], self::TIRE_FIELDS));
             }
 
-            if ($kind === CategoryKind::Oil) {
-                $variant->oilVariantSpec()->updateOrCreate([], ['volume_ml' => $data['volume_ml']]);
+            // An oil without a volume has no row, so it is in no volume filter.
+            if ($kind === CategoryKind::Oil && array_key_exists('volume_ml', $data)) {
+                $data['volume_ml'] === null
+                    ? $variant->oilVariantSpec()->delete()
+                    : $variant->oilVariantSpec()->updateOrCreate([], ['volume_ml' => $data['volume_ml']]);
             }
         }
     }

@@ -5,6 +5,7 @@
     زمان خرید)، نه از کاتالوگ فعلی؛ پس سفارش قدیمی همان‌طور که خریده شد خوانده می‌شود.
   - تاریخ‌ها با تقویم شمسی (Intl و fa-IR).
 */
+import { TUBE } from "./product-card.js";
 import { waitText } from "./auth-state.js";
 
 // همان قالب Order::newOrderNumber در سرور
@@ -41,14 +42,15 @@ export function statusTone(status) {
   }
 }
 
-// مشخصات یک سطر سفارش از snapshot: «لاستیک · Pirelli · 90/90-17 · جلو · تیوبلس»
+// مشخصات یک سطر سفارش از snapshot: «لاستیک · Pirelli · 90/90-17 · تیوپلس · تولید ۱۴۰۴/۰۵»
 export function itemSpecs(specs) {
   if (!specs) return [];
   const parts = [];
   if (specs.brand) parts.push(specs.brand);
   const tire = specs.tire;
   if (tire) {
-    parts.push(tire.size, tire.position_label, tire.tube_type_label);
+    // نام نوع از مقدارش ساخته می‌شود، چون سفارش‌های قدیمی متن قبلی را ذخیره کرده‌اند
+    parts.push(tire.size, TUBE[tire.tube_type] ?? tire.tube_type_label, tire.production_date && `تولید ${tire.production_date}`);
     if (tire.load_index || tire.speed_rating) parts.push(`${tire.load_index ?? ""}${tire.speed_rating ?? ""}`);
   }
   const oil = specs.oil;

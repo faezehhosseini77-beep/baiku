@@ -153,7 +153,6 @@ class ProductShowTest extends TestCase
                     'width' => $i * 10,
                     'aspect_ratio' => 90,
                     'rim_diameter' => 17,
-                    'position' => 'rear',
                     'tube_type' => 'tube',
                 ],
             ], range(1, $variants)),

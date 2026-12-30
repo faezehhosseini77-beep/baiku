@@ -110,7 +110,11 @@ class CostAndProfitTest extends TestCase
         $page->set('data.variants.0.cost_price', '5')->set('data.variants.0.price', '1100000')->call('save')->assertHasNoFormErrors();
         $this->assertSame([1_100_000, 777_123], [$this->tire->fresh()->price, $this->tire->fresh()->cost_price]);
 
-        $this->get('/admin/products')->assertOk()->assertDontSee('777');
+        // the whole amount in every form: a short '777' also turns up by chance in Livewire's checksums
+        $products = $this->get('/admin/products')->assertOk();
+        foreach (['777123', '777,123', '777٬123', '۷۷۷٬۱۲۳', '۷۷۷,۱۲۳', '۷۷۷۱۲۳'] as $cost) {
+            $products->assertDontSee($cost);
+        }
         $this->get('/admin/stock')->assertOk()->assertDontSee('777123');
     }
 
@@ -121,7 +125,7 @@ class CostAndProfitTest extends TestCase
             'name' => 'لاستیک', 'slug' => $slug,
             'variants' => [[
                 'sku' => $slug, 'price' => '1000', 'cost_price' => '600', 'stock_quantity' => '1', 'is_active' => true,
-                'tire' => ['width' => '90', 'aspect_ratio' => '90', 'rim_diameter' => '17', 'position' => 'front', 'tube_type' => 'tube'],
+                'tire' => ['width' => '90', 'aspect_ratio' => '90', 'rim_diameter' => '17', 'tube_type' => 'tube'],
             ]],
         ])->call('create')->assertHasNoFormErrors();
 

@@ -55,7 +55,7 @@ class CatalogPerformanceTest extends TestCase
             'S1 all products, popular, page 1' => '/api/v1/products',
             'S2 tires (with subcategories), popular' => '/api/v1/products?category=tires',
             'S3 tires width=90 + rim=17' => '/api/v1/products?category=tires&filter[width]=90&filter[rim]=17',
-            'S4 tires size + position + in stock + price range (one variant)' => '/api/v1/products?category=tires&filter[size]=90/90-17&filter[position]=rear&in_stock=1&price_min=500000&price_max=6000000',
+            'S4 tires size + tube type + in stock + price range (one variant)' => '/api/v1/products?category=tires&filter[size]=90/90-17&filter[tube_type]=tube&in_stock=1&price_min=500000&price_max=6000000',
             'S5 tires price_asc, deep page 100' => '/api/v1/products?category=tires&sort=price_asc&page=100',
             'S6 oils viscosity + volume + brand' => "/api/v1/products?category=oils&filter[viscosity]=10W-40&filter[volume]=1L&filter[brand]={$brand}",
             'S7 search q=10w40 (compact match)' => '/api/v1/products?q=10w40',

@@ -5,6 +5,7 @@ namespace App\Http\Requests\Api\V1;
 use App\Enums\PaymentMethod;
 use App\Enums\ShippingMethod;
 use App\Enums\ShippingZone;
+use App\Support\Formatting\IranianMobile;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -29,7 +30,8 @@ class PlaceOrderRequest extends FormRequest
     {
         $this->merge([
             'idempotency_key' => $this->header('Idempotency-Key'),
-            'recipient_phone' => self::digits($this->input('recipient_phone')),
+            // +98, 0098 and 98 become the stored 09… form; anything else is left for the rule to refuse.
+            'recipient_phone' => IranianMobile::normalize($this->input('recipient_phone')) ?? self::digits($this->input('recipient_phone')),
             'postal_code' => self::digits($this->input('postal_code')),
         ]);
     }
@@ -71,7 +73,7 @@ class PlaceOrderRequest extends FormRequest
             'recipient_name.required' => 'نام و نام خانوادگی گیرنده را وارد کنید.',
             'recipient_name.*' => 'نام گیرنده باید بین ۳ تا ۱۰۰ حرف باشد.',
             'recipient_phone.required' => 'شمارهٔ همراه گیرنده را وارد کنید.',
-            'recipient_phone.*' => 'شمارهٔ همراه باید ۱۱ رقم و با ۰۹ شروع شود.',
+            'recipient_phone.*' => 'شمارهٔ همراه درست نیست؛ مثل ۰۹۱۲۳۴۵۶۷۸۹ یا ⁦+۹۸۹۱۲۳۴۵۶۷۸۹⁩ وارد کنید.',
             'province.required' => 'استان را وارد کنید.',
             'province.*' => 'نام استان معتبر نیست.',
             'city.required' => 'شهر را وارد کنید.',

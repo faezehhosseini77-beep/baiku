@@ -40,6 +40,7 @@ class AdminPanelProvider extends PanelProvider
             ->login() // Filament's own page: 5 attempts per minute, timeboxed, same error for customers
             ->brandName('BAIKU — پنل مدیریت')
             ->renderHook(PanelsRenderHook::HEAD_START, fn () => view('partials.favicon'))
+            ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('partials.price-input'))
             ->defaultAvatarProvider(LocalAvatarProvider::class) // no user names sent to ui-avatars.com
             ->colors([
                 'primary' => Color::Red,

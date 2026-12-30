@@ -52,13 +52,13 @@ class ProductListResource extends JsonResource
         return $this->when(
             $this->relationLoaded('oilSpec') && $this->oilSpec !== null,
             fn () => [
-                'engine_type' => $this->oilSpec->engine_type->value,
-                'engine_type_label' => $this->oilSpec->engine_type->label(),
+                'engine_type' => $this->oilSpec->engine_type?->value,
+                'engine_type_label' => $this->oilSpec->engine_type?->label(),
                 'viscosity' => $this->oilSpec->viscosity,
                 'api_grade' => $this->oilSpec->api_grade,
                 'jaso_grade' => $this->oilSpec->jaso_grade,
-                'base_type' => $this->oilSpec->base_type->value,
-                'base_type_label' => $this->oilSpec->base_type->label(),
+                'base_type' => $this->oilSpec->base_type?->value,
+                'base_type_label' => $this->oilSpec->base_type?->label(),
             ],
         );
     }

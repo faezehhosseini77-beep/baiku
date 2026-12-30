@@ -29,7 +29,7 @@ class LowStock extends TableWidget
             ->query(SalesReport::lowStock())
             ->defaultSort(fn ($query) => $query->orderBy('stock_quantity')->orderBy('id'))
             ->columns([
-                TextColumn::make('product.name')->label('محصول')->wrap()->description(fn (ProductVariant $record) => $record->label),
+                TextColumn::make('product.name')->label('محصول')->wrap()->description(fn (ProductVariant $record) => $record->fullLabel()),
                 TextColumn::make('stock_quantity')
                     ->label('موجودی')
                     ->badge()

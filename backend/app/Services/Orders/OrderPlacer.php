@@ -152,7 +152,7 @@ class OrderPlacer
         $order->items()->createMany(array_map(fn (QuoteLine $line) => [
             'variant_id' => $line->variantId,
             'product_name' => $line->variant->product->name,
-            'variant_label' => $line->variant->label,
+            'variant_label' => $line->variant->fullLabel() === null ? null : mb_substr($line->variant->fullLabel(), 0, 255),
             'sku' => $line->variant->sku,
             'specs_snapshot' => OrderSnapshot::specs($line->variant),
             'unit_price' => $line->unitPrice,

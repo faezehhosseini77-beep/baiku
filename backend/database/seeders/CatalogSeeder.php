@@ -221,7 +221,6 @@ class CatalogSeeder extends Seeder
                     'width' => $item['width'],
                     'aspect_ratio' => $item['aspect'],
                     'rim_diameter' => $item['rim'],
-                    'position' => $item['position'],
                     'tube_type' => $item['tubeType'],
                     'load_index' => $item['loadIndex'] ?? null,
                     'speed_rating' => $item['speedRating'] ?? null,

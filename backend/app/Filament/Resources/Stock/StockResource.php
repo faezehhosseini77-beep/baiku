@@ -58,12 +58,12 @@ class StockResource extends Resource
         $low = self::lowStockThreshold();
 
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with('product.category'))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['product.category', 'tireSpec']))
             ->defaultSort('stock_quantity')
             ->searchPlaceholder('نام کالا یا کد کالا')
             ->columns([
                 TextColumn::make('product.name')->label('کالا')->searchable()->wrap(),
-                TextColumn::make('label')->label('تنوع')->extraAttributes(['dir' => 'ltr']),
+                TextColumn::make('label')->label('تنوع')->state(fn (ProductVariant $record) => $record->fullLabel())->extraAttributes(['dir' => 'ltr']),
                 TextColumn::make('sku')->label('کد کالا')->fontFamily('mono')->searchable()->copyable(),
                 TextColumn::make('product.category.kind')
                     ->label('نوع')
@@ -107,7 +107,7 @@ class StockResource extends Resource
             ->label('تغییر موجودی')
             ->icon(Heroicon::OutlinedPencilSquare)
             ->visible(fn (ProductVariant $record) => auth()->user()?->can('updateStock', $record) ?? false)
-            ->modalHeading(fn (ProductVariant $record) => 'موجودی '.$record->product->name.' — '.$record->label)
+            ->modalHeading(fn (ProductVariant $record) => 'موجودی '.$record->product->name.' — '.$record->fullLabel())
             ->modalWidth('md')
             ->fillForm(fn (ProductVariant $record) => [
                 'stock_quantity' => $record->stock_quantity,

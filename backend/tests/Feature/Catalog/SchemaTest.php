@@ -5,7 +5,6 @@ namespace Tests\Feature\Catalog;
 use App\Enums\CategoryKind;
 use App\Enums\OilBaseType;
 use App\Enums\OilEngineType;
-use App\Enums\TirePosition;
 use App\Enums\TubeType;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -43,7 +42,7 @@ class SchemaTest extends TestCase
         $this->assertTrue(Schema::hasColumns('brands', ['id', 'name', 'slug', 'is_active']));
         $this->assertTrue(Schema::hasColumns('products', ['id', 'category_id', 'brand_id', 'name', 'slug', 'description', 'specs', 'search_text', 'search_compact', 'is_active', 'is_featured', 'is_demo', 'sales_count']));
         $this->assertTrue(Schema::hasColumns('product_variants', ['id', 'product_id', 'sku', 'label', 'price', 'compare_at_price', 'cost_price', 'stock_quantity', 'is_active', 'sort_order']));
-        $this->assertTrue(Schema::hasColumns('tire_specs', ['variant_id', 'size', 'width', 'aspect_ratio', 'rim_diameter', 'position', 'tube_type', 'load_index', 'speed_rating']));
+        $this->assertTrue(Schema::hasColumns('tire_specs', ['variant_id', 'size', 'width', 'aspect_ratio', 'rim_diameter', 'tube_type', 'production_date', 'load_index', 'speed_rating']));
         $this->assertTrue(Schema::hasColumns('oil_specs', ['product_id', 'engine_type', 'viscosity', 'api_grade', 'jaso_grade', 'base_type']));
         $this->assertTrue(Schema::hasColumns('oil_variant_specs', ['variant_id', 'volume_ml']));
 
@@ -195,7 +194,6 @@ class SchemaTest extends TestCase
             'width' => 2.75,
             'aspect_ratio' => null,
             'rim_diameter' => 17,
-            'position' => TirePosition::Front->value,
             'tube_type' => TubeType::Tube->value,
         ]);
 

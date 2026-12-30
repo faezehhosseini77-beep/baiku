@@ -10,8 +10,8 @@ enum TubeType: string
     public function label(): string
     {
         return match ($this) {
-            self::Tube => 'تیوب‌دار',
-            self::Tubeless => 'بدون تیوب',
+            self::Tube => 'تیوپی',
+            self::Tubeless => 'تیوپلس',
         };
     }
 }

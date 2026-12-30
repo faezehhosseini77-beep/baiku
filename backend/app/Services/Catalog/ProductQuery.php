@@ -5,7 +5,6 @@ namespace App\Services\Catalog;
 use App\Enums\CategoryKind;
 use App\Enums\OilBaseType;
 use App\Enums\OilEngineType;
-use App\Enums\TirePosition;
 use App\Enums\TubeType;
 use App\Models\Category;
 use App\Models\OilVariantSpec;
@@ -43,7 +42,6 @@ class ProductQuery
         'aspect' => 'aspect_ratio',
         'rim' => 'rim_diameter',
         'size' => 'size',
-        'position' => 'position',
         'tube_type' => 'tube_type',
     ];
 
@@ -91,7 +89,6 @@ class ProductQuery
             'aspect' => ['integer', 'min:0', 'max:999'],
             'rim' => ['integer', 'min:0', 'max:99'],
             'size' => ['string', 'max:32'],
-            'position' => [Rule::enum(TirePosition::class)],
             'tube_type' => [Rule::enum(TubeType::class)],
             'engine_type' => [Rule::enum(OilEngineType::class)],
             'viscosity' => ['string', 'max:20'],

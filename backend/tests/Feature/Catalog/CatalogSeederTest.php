@@ -90,7 +90,6 @@ class CatalogSeederTest extends TestCase
             $this->assertSame($item['width'], $spec->displayWidth(), $item['id']);
             $this->assertSame($item['aspect'], $spec->aspect_ratio);
             $this->assertSame($item['rim'], $spec->rim_diameter);
-            $this->assertSame($item['position'], $spec->position->value);
             $this->assertSame($item['tubeType'], $spec->tube_type->value);
             $this->assertNull($spec->load_index);
             $this->assertNull($spec->speed_rating);

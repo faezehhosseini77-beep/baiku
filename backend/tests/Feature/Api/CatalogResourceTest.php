@@ -78,10 +78,9 @@ class CatalogResourceTest extends TestCase
             'width' => $item['width'],
             'aspect_ratio' => $item['aspect'],
             'rim_diameter' => $item['rim'],
-            'position' => $item['position'],
-            'position_label' => 'عقب',
             'tube_type' => $item['tubeType'],
-            'tube_type_label' => 'تیوب‌دار',
+            'tube_type_label' => 'تیوپی',
+            'production_date' => null,
             'load_index' => null,
             'speed_rating' => null,
         ], $variant['tire']);

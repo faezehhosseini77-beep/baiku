@@ -34,10 +34,11 @@
 
   --color-bk-red: #880a03;
   --color-bk-red-dark: #5e0702; /* سایه‌ی تیره‌تر همان قرمز، فقط برای hover */
+  --color-bk-error: #a80f0f; /* پیام خطای زیر فیلدها؛ روشن‌تر از قرمز برند تا کنار متن مشکی دیده شود (کنتراست ۴٫۶ روی کارت) */
   --color-bk-ink: #080808;
   --color-bk-white: #ffffff;
   --color-bk-in-stock: #dcfce7; /* برچسب «موجود»؛ متن همیشه مشکی */
-  --color-bk-out-stock: #fee2e2; /* برچسب «ناموجود»؛ متن همیشه مشکی */
+  --color-bk-out-stock: #fee2e2; /* برچسب «تماس بگیرید» (بدون موجودی)؛ متن همیشه مشکی */
 }
 
 @layer base {

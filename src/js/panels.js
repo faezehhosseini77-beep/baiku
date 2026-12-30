@@ -89,10 +89,10 @@ root.innerHTML = `
       <form id="otp-phone-form" data-otp-step="phone" novalidate class="flex flex-col">
         <label class="block mb-4">
           <span class="block text-xs text-bk-muted mb-1.5">شماره‌ی موبایل</span>
-          <input name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="20" dir="ltr" placeholder="۰۹۱۲۳۴۵۶۷۸۹" class="bk-input text-right" aria-describedby="otp-phone-error" />
-          <span id="otp-phone-error" data-error-for="phone" class="hidden block text-[11px] text-bk-red mt-1"></span>
+          <input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" dir="ltr" placeholder="۰۹۱۲۳۴۵۶۷۸۹" class="bk-input text-right" aria-describedby="otp-phone-error" />
+          <span id="otp-phone-error" data-error-for="phone" class="hidden block text-[11px] font-bold text-bk-error mt-1"></span>
         </label>
-        <p data-error-general role="alert" class="hidden text-xs text-bk-red border border-bk-red/60 bg-bk-red/10 px-3 py-2 mb-4"></p>
+        <p data-error-general role="alert" class="hidden text-xs font-bold text-bk-error border border-bk-red/60 bg-bk-red/10 px-3 py-2 mb-4"></p>
         <button type="submit" data-label="دریافت کد" data-busy="در حال ارسال کد…" class="btn-primary h-11 text-sm disabled:opacity-60 disabled:cursor-wait">دریافت کد</button>
         <p class="text-[11px] text-bk-muted leading-5 text-center mt-4">اگر حساب ندارید، با همین شماره ساخته می‌شود.</p>
       </form>
@@ -106,15 +106,15 @@ root.innerHTML = `
         <label class="block mb-3">
           <span class="block text-xs text-bk-muted mb-1.5">کد ورود</span>
           <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="12" dir="ltr" placeholder="------" class="bk-input text-center tracking-[0.5em] text-lg font-bold" aria-describedby="otp-code-error" />
-          <span id="otp-code-error" data-error-for="code" class="hidden block text-[11px] text-bk-red mt-1"></span>
+          <span id="otp-code-error" data-error-for="code" class="hidden block text-[11px] font-bold text-bk-error mt-1"></span>
         </label>
         <label data-otp-name class="hidden mb-3">
           <span class="block text-xs text-bk-muted mb-1.5">نام و نام خانوادگی</span>
           <input name="name" type="text" autocomplete="name" maxlength="100" class="bk-input text-right" aria-describedby="otp-name-hint otp-name-error" disabled />
           <span id="otp-name-hint" class="block text-[11px] text-bk-muted mt-1">این شماره هنوز حساب ندارد؛ با نام شما ساخته می‌شود.</span>
-          <span id="otp-name-error" data-error-for="name" class="hidden block text-[11px] text-bk-red mt-1"></span>
+          <span id="otp-name-error" data-error-for="name" class="hidden block text-[11px] font-bold text-bk-error mt-1"></span>
         </label>
-        <p data-error-general role="alert" class="hidden text-xs text-bk-red border border-bk-red/60 bg-bk-red/10 px-3 py-2 mb-4"></p>
+        <p data-error-general role="alert" class="hidden text-xs font-bold text-bk-error border border-bk-red/60 bg-bk-red/10 px-3 py-2 mb-4"></p>
         <button type="submit" data-label="ورود" data-busy="در حال بررسی کد…" class="btn-primary h-11 text-sm disabled:opacity-60 disabled:cursor-wait">ورود</button>
         <div class="flex items-center justify-between gap-x-2 mt-3 text-xs">
           <button type="button" data-otp-resend class="text-bk-fg underline cursor-pointer disabled:no-underline disabled:text-bk-muted disabled:cursor-default" disabled>ارسال دوباره‌ی کد</button>

@@ -25,7 +25,7 @@ const apiOrder = {
       product_name: "لاستیک نام قدیمی",
       variant_label: "90/90-17",
       sku: "T-1",
-      specs: { kind: "tire", brand: "Pirelli", tire: { size: "90/90-17", position_label: "جلو", tube_type_label: "تیوبلس", load_index: 49, speed_rating: "P" } },
+      specs: { kind: "tire", brand: "Pirelli", tire: { size: "90/90-17", position_label: "جلو", tube_type: "tubeless", tube_type_label: "بدون تیوب", load_index: 49, speed_rating: "P" } },
       unit_price: 1_900_000,
       quantity: 2,
       line_total: 3_800_000,
@@ -52,7 +52,9 @@ test("dates use the Persian calendar in Tehran time", () => {
 });
 
 test("line specs come from the snapshot, for tires and oils", () => {
-  assert.deepEqual(itemSpecs(apiOrder.items[0].specs), ["Pirelli", "90/90-17", "جلو", "تیوبلس", "49P"]);
+  // the order above is an old one: its stored tube label and position are not what the shop shows now
+  assert.deepEqual(itemSpecs({ kind: "tire", tire: { size: "90/90-17", tube_type: "tube", production_date: "۱۴۰۴/۰۵" } }), ["90/90-17", "تیوپی", "تولید ۱۴۰۴/۰۵"]);
+  assert.deepEqual(itemSpecs(apiOrder.items[0].specs), ["Pirelli", "90/90-17", "تیوپلس", "49P"]);
   assert.deepEqual(itemSpecs({ kind: "oil", brand: "Motul", oil: { viscosity: "10W-40", volume: "1 لیتر", engine_type_label: "چهارزمانه", api_grade: "SN", jaso_grade: null } }), [
     "Motul",
     "10W-40",
@@ -71,7 +73,7 @@ test("the order detail shows what was bought, at the price paid, with province a
   assert.equal(view.statusLabel, "در حال پردازش");
   assert.equal(view.payment, "پرداخت اینترنتی");
   assert.match(view.placedAt, /۲۸ آذر ۱۴۰۵/);
-  assert.deepEqual(view.rows[0], { name: "لاستیک نام قدیمی", label: "90/90-17", sku: "T-1", specs: ["Pirelli", "90/90-17", "جلو", "تیوبلس", "49P"], unitPrice: 1_900_000, quantity: 2, lineTotal: 3_800_000 });
+  assert.deepEqual(view.rows[0], { name: "لاستیک نام قدیمی", label: "90/90-17", sku: "T-1", specs: ["Pirelli", "90/90-17", "تیوپلس", "49P"], unitPrice: 1_900_000, quantity: 2, lineTotal: 3_800_000 });
   assert.deepEqual([view.subtotal, view.shippingTotal, view.discountTotal, view.grandTotal], [3_800_000, 85_000, 0, 3_885_000]);
   assert.deepEqual(view.recipient, { name: "سارا محمدی", phone: "09123456789", place: "تهران، شهریار", address: "خیابان آزادی، پلاک ۱۲", postalCode: "1234567890" });
   assert.equal(view.note, "لطفاً قبل از ارسال تماس بگیرید.\nممنون");

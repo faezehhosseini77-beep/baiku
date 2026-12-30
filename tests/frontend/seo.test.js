@@ -13,7 +13,7 @@ const meta = (html, name) => html.match(new RegExp(`<meta (?:name|property)="${n
 const title = (html) => html.match(/<title>([^<]+)<\/title>/)[1];
 
 test("every public page has its own title, description, canonical and link preview", () => {
-  assert.equal(open.length, 10);
+  assert.equal(open.length, 11);
   for (const file of open) {
     const html = read(file);
     const url = `${SITE}/${file === "index.html" ? "" : file}`;

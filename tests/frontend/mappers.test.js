@@ -17,6 +17,7 @@ import {
   toCard,
   toFilterOptions,
   toProduct,
+  variantSpec,
 } from "../../src/js/api/mappers.js";
 import { apiCard, apiProduct, apiVariant, frontendFields } from "./fixtures.js";
 
@@ -191,7 +192,7 @@ test("filter options use frontend keys and keep the API values unchanged", () =>
     price: { min: 1_150_000, max: 3_200_000 },
     groups: [
       { key: "width", label: "پهنا (میلی‌متر)", values: [{ value: "2.75", label: "2.75", count: 1 }, { value: "90", label: "90", count: 3 }] },
-      { key: "tube_type", label: "تیوب‌دار / بدون تیوب", values: [{ value: "tube", label: "تیوب‌دار", count: 6 }] },
+      { key: "tube_type", label: "تیوپی / تیوپلس", values: [{ value: "tube", label: "تیوپی", count: 6 }] },
       { key: "brand", label: "برند", values: [{ value: "demo-brand-1", label: "برند نمونه الف", count: 3 }] },
     ],
   });
@@ -260,4 +261,19 @@ test("a card renders the photo contained, and an empty brand line when there is 
   assert.ok(html.includes("object-contain"), "real photos are not cropped");
   assert.equal(html.includes(">null<"), false, "found in the acceptance check: a product without a brand showed 'null'");
   assert.ok(productCard(toCard(apiCard(tires[0]))).includes("object-cover"), "placeholders keep their look");
+});
+
+test("one size with two production dates: told apart in the picker and cart, and chosen on the product page", () => {
+  const variant = (id, price, production_date) => ({
+    id, sku: `T-${id}`, label: null, price, compare_at_price: null, in_stock: true, max_orderable: 3,
+    tire: { size: "90/90-17", width: "90", aspect_ratio: 90, rim_diameter: 17, tube_type: "tubeless", production_date, load_index: null, speed_rating: null },
+  });
+  const [fresh, old] = [variant(1, 1_900_000, "۱۴۰۴/۰۵"), variant(2, 1_500_000, "۱۴۰۲/۰۱")];
+  const base = { id: 1, slug: "t", name: "لاستیک", kind: "tire", category: { slug: "tires", kind: "tire" }, brand: null, in_stock: true };
+
+  assert.equal(variantSpec(old), "90/90-17 — تولید ۱۴۰۲/۰۱");
+  assert.equal(toCard({ ...base, price: 1_500_000, primary_variant: fresh }).needsChoice, true, "the shown price is the other variant's");
+  assert.equal(toCard({ ...base, price: 1_900_000, primary_variant: fresh }).needsChoice, false);
+  assert.equal(toCard({ ...base, price: 1_900_000, primary_variant: { ...fresh, in_stock: false } }).needsChoice, true);
+  assert.deepEqual(toProduct({ ...base, price: 1_500_000, variants: [fresh, old] }).variants.map((v) => v.productionDate), ["۱۴۰۴/۰۵", "۱۴۰۲/۰۱"]);
 });

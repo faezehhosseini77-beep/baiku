@@ -33,7 +33,7 @@ class SitePagesTest extends TestCase
     public function test_the_whitelist_is_the_fourteen_storefront_pages(): void
     {
         $this->assertSame([
-            'index.html', 'tires.html', 'oils.html', 'parts.html', 'accessories.html',
+            'index.html', 'tires.html', 'oils.html', 'parts.html', 'accessories.html', 'others.html',
             'product.html', 'guide.html', 'about.html', 'contact.html', 'terms.html', 'privacy.html',
             'checkout.html', 'account.html', 'payment-result.html',
         ], array_values(array_unique(config('site.pages'))));
@@ -51,6 +51,7 @@ class SitePagesTest extends TestCase
             'oils' => ['/oils.html', 'oils.html'],
             'parts' => ['/parts.html', 'parts.html'],
             'accessories' => ['/accessories.html', 'accessories.html'],
+            'others' => ['/others.html', 'others.html'],
             'guide' => ['/guide.html', 'guide.html'],
             'about' => ['/about.html', 'about.html'],
             'contact' => ['/contact.html', 'contact.html'],

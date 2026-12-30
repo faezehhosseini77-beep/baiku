@@ -6,7 +6,7 @@
     ltr   : true برای مقادیر انگلیسی تا برعکس نشوند
   هیچ مقدار تأییدنشده‌ای حدس زده نمی‌شود؛ مقدار خالی همیشه «ثبت نشده» نمایش داده می‌شود.
 */
-import { POSITION, TUBE, OIL_BASE } from "./product-card.js";
+import { TUBE, OIL_BASE } from "./product-card.js";
 import { escapeHtml } from "./utils.js";
 
 export const NOT_SET = "ثبت نشده";
@@ -17,8 +17,8 @@ export const SPEC_ROWS = {
     { label: "عرض (میلی‌متر)", get: (p) => p.width, ltr: true },
     { label: "نسبت ارتفاع", get: (p) => (p.aspect === null ? "ندارد" : p.aspect), ltr: true },
     { label: "قطر رینگ (اینچ)", get: (p) => p.rim, ltr: true },
-    { label: "جلو / عقب", get: (p) => POSITION[p.position] },
-    { label: "تیوب‌دار / بدون تیوب", get: (p) => TUBE[p.tubeType] },
+    { label: "تیوپی / تیوپلس", get: (p) => TUBE[p.tubeType] },
+    { label: "تاریخ تولید", get: (p) => p.productionDate },
     { label: "شاخص بار", get: (p) => p.loadIndex, ltr: true },
     { label: "رده‌ی سرعت", get: (p) => p.speedRating, ltr: true },
   ],

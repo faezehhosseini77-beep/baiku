@@ -2,13 +2,13 @@
   product-card.js — کارت محصول (مشترک بین صفحه اصلی، لاستیک و روغن)
   اگر ظاهر کارت محصول را بخواهید عوض کنید فقط همین فایل را ویرایش کنید.
 */
-import { formatPrice, escapeHtml, stockBadge } from "./utils.js";
+import { callButton, formatPrice, escapeHtml, stockBadge } from "./utils.js";
 import { cartLine } from "./cart-store.js";
 import { productUrl } from "./links.js";
+import { withDate } from "./api/mappers.js";
 
 /* ---------- نمایش خوانای مقادیر فنی ---------- */
-export const POSITION = { front: "جلو", rear: "عقب" };
-export const TUBE = { tube: "تیوب‌دار", tubeless: "بدون تیوب" };
+export const TUBE = { tube: "تیوپی", tubeless: "تیوپلس" };
 export const OIL_BASE = { mineral: "معدنی", "semi-synthetic": "نیمه‌سنتتیک", synthetic: "تمام‌سنتتیک" };
 
 // خط مشخصات برجسته‌ی هر محصول: برای لاستیک «سایز»، برای روغن «گرید + نوع + حجم»
@@ -19,8 +19,20 @@ export function getSpec(p) {
 
 // توضیح فرعی زیر مشخصات
 function getSubSpec(p) {
-  if (p.category === "tire") return `${POSITION[p.position]} · ${TUBE[p.tubeType]}`;
-  return OIL_BASE[p.base];
+  if (p.category === "tire") return TUBE[p.tubeType] ?? "";
+  return OIL_BASE[p.base] ?? ""; // روغن بدون پایه، یا کالای دیگر
+}
+
+/*
+  دکمه‌ی دوم کارت: موجود → «خرید»، ناموجود → «تماس بگیرید».
+  وقتی قیمت کارت (کمترین قیمت) مال تنوع اصلی نیست، مثلاً یک سایز با چند تاریخ تولید، مشتری باید
+  خودش در صفحه‌ی محصول انتخاب کند تا کالایی با قیمت دیگر به سبد نرود.
+*/
+function buyButton(p, href) {
+  const size = "h-10 text-xs sm:text-sm";
+  if (!p.inStock) return callButton(size);
+  if (p.needsChoice) return `<a href="${href}" class="btn-primary ${size}">انتخاب</a>`;
+  return `<button type="button" data-add="${p.id}" class="btn-primary ${size}">خرید</button>`;
 }
 
 /* ---------- ساخت HTML کارت ---------- */
@@ -43,10 +55,7 @@ export function productCard(p) {
         <p class="font-extrabold text-base sm:text-lg mt-auto pt-2">${formatPrice(p.price)} <span class="text-xs font-normal text-bk-muted">تومان</span></p>
         <div class="grid grid-cols-2 gap-2">
           <a href="${href}" class="btn-outline h-10 text-xs sm:text-sm">مشاهده</a>
-          <button type="button" data-add="${p.id}" ${p.inStock ? "" : "disabled"}
-            class="${p.inStock ? "btn-primary" : "bg-bk-line text-bk-muted cursor-not-allowed"} h-10 text-xs sm:text-sm flex items-center justify-center font-bold">
-            ${p.inStock ? "خرید" : "ناموجود"}
-          </button>
+          ${buyButton(p, href)}
         </div>
       </div>
     </article>`;
@@ -64,8 +73,8 @@ export function attachCardEvents(container, products) {
     const addBtn = e.target.closest("[data-add]");
     if (!addBtn) return;
     const p = products.find((item) => item.id === addBtn.dataset.add);
-    if (!p || !p.inStock) return;
+    if (!p || !p.inStock || p.needsChoice) return;
     // تنوع اصلی کارت (primary_variant) به سبد می‌رود
-    window.Cart.add(cartLine(p, null, getSpec(p)));
+    window.Cart.add(cartLine(p, null, withDate(getSpec(p), p.productionDate)));
   });
 }

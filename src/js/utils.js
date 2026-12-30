@@ -28,6 +28,12 @@ export const compactText = (text) => text.replace(/[\s\-/.]/g, "");
 export const escapeHtml = (text) =>
   String(text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-// برچسب «موجود / ناموجود» در همه‌ی فروشگاه: متن مشکی، فقط رنگ پس‌زمینه عوض می‌شود
+const CALL_US = "تماس بگیرید";
+
+// برچسب «موجود / تماس بگیرید» (کالای بدون موجودی) در همه‌ی فروشگاه: متن مشکی، فقط رنگ پس‌زمینه عوض می‌شود
 export const stockBadge = (inStock, cls = "") =>
-  `<span class="${cls} font-bold text-bk-ink ${inStock ? "bg-bk-in-stock" : "bg-bk-out-stock"}">${inStock ? "موجود" : "ناموجود"}</span>`;
+  `<span class="${cls} font-bold text-bk-ink ${inStock ? "bg-bk-in-stock" : "bg-bk-out-stock"}">${inStock ? "موجود" : CALL_US}</span>`;
+
+// به‌جای دکمه‌ی خرید کالای بدون موجودی: همان برچسب، که شماره‌های پشتیبانی را باز می‌کند (support.js)
+export const callButton = (cls = "") =>
+  `<button type="button" data-open-support class="${cls} bg-bk-out-stock text-bk-ink border-2 border-bk-line hover:border-bk-red flex items-center justify-center font-bold cursor-pointer transition">${CALL_US}</button>`;

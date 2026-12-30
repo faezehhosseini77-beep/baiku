@@ -1,10 +1,11 @@
-// فقط برای صفحه‌ی روغن موتور (oils.html)
+// فقط برای صفحه‌ی روغن‌ها (oils.html)
 import "./common.js"; // منو، جستجوی هدر، سبد خرید و ورود
 import { initListing } from "./listing.js";
 
-// فیلترهای روغن موتور (توضیح فیلدها در tires-page.js)
+// فیلترهای روغن (توضیح فیلدها در tires-page.js)
 // extra: مقداری که همیشه در فیلتر دیده شود، حتی اگر فعلاً محصولی با آن نباشد
 const groups = [
+  { key: "oilType", ltr: true },
   { key: "viscosity", ltr: true },
   { key: "api", ltr: true },
   { key: "jaso", ltr: true },

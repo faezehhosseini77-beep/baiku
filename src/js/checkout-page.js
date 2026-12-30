@@ -252,7 +252,7 @@ function showError(name, message) {
   err.textContent = message || "";
   if (!(field instanceof Element)) return; // دکمه‌های روش ارسال یک گروه‌اند
   field.setAttribute("aria-invalid", message ? "true" : "false");
-  field.classList.toggle("border-bk-red", Boolean(message));
+  field.classList.toggle("border-bk-error", Boolean(message));
 }
 
 function showAlert(message) {

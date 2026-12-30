@@ -51,38 +51,38 @@
             <div>
               <label for="f-fullName" class="block text-xs text-bk-muted mb-1.5">نام و نام خانوادگی</label>
               <input id="f-fullName" name="fullName" type="text" autocomplete="name" class="bk-input" />
-              <p data-error="fullName" class="text-xs text-bk-fg font-bold mt-1 min-h-4" aria-live="polite"></p>
+              <p data-error="fullName" class="text-xs text-bk-error font-bold mt-1 min-h-4" aria-live="polite"></p>
             </div>
             <div>
               <label for="f-mobile" class="block text-xs text-bk-muted mb-1.5">شماره‌ی همراه</label>
-              <input id="f-mobile" name="mobile" type="tel" inputmode="numeric" autocomplete="tel" placeholder="09123456789" class="bk-input" />
-              <p data-error="mobile" class="text-xs text-bk-fg font-bold mt-1 min-h-4" aria-live="polite"></p>
+              <input id="f-mobile" name="mobile" type="tel" inputmode="tel" autocomplete="tel" placeholder="09123456789" class="bk-input" />
+              <p data-error="mobile" class="text-xs text-bk-error font-bold mt-1 min-h-4" aria-live="polite"></p>
             </div>
             <div>
               <label for="f-province" class="block text-xs text-bk-muted mb-1.5">استان</label>
               <select id="f-province" name="province" autocomplete="address-level1" class="bk-input"><option value="">انتخاب کنید</option></select>
-              <p data-error="province" class="text-xs text-bk-fg font-bold mt-1 min-h-4" aria-live="polite"></p>
+              <p data-error="province" class="text-xs text-bk-error font-bold mt-1 min-h-4" aria-live="polite"></p>
             </div>
             <div>
               <label for="f-city" class="block text-xs text-bk-muted mb-1.5">شهر</label>
               <input id="f-city" name="city" type="text" autocomplete="address-level2" aria-describedby="city-hint" class="bk-input" />
               <p id="city-hint" class="hidden text-[11px] text-bk-muted mt-1">روش‌های ویژه‌ی تهران فقط برای خود شهر «تهران» است.</p>
-              <p data-error="city" class="text-xs text-bk-fg font-bold mt-1 min-h-4" aria-live="polite"></p>
+              <p data-error="city" class="text-xs text-bk-error font-bold mt-1 min-h-4" aria-live="polite"></p>
             </div>
             <div>
               <label for="f-postal" class="block text-xs text-bk-muted mb-1.5">کد پستی</label>
               <input id="f-postal" name="postal" type="text" inputmode="numeric" autocomplete="postal-code" class="bk-input" />
-              <p data-error="postal" class="text-xs text-bk-fg font-bold mt-1 min-h-4" aria-live="polite"></p>
+              <p data-error="postal" class="text-xs text-bk-error font-bold mt-1 min-h-4" aria-live="polite"></p>
             </div>
             <div class="sm:col-span-2">
               <label for="f-address" class="block text-xs text-bk-muted mb-1.5">نشانی کامل</label>
               <textarea id="f-address" name="address" rows="3" autocomplete="street-address" class="bk-input h-auto py-2.5 resize-y"></textarea>
-              <p data-error="address" class="text-xs text-bk-fg font-bold mt-1 min-h-4" aria-live="polite"></p>
+              <p data-error="address" class="text-xs text-bk-error font-bold mt-1 min-h-4" aria-live="polite"></p>
             </div>
             <div class="sm:col-span-2">
               <label for="f-note" class="block text-xs text-bk-muted mb-1.5">توضیحات (اختیاری)</label>
               <textarea id="f-note" name="note" rows="2" class="bk-input h-auto py-2.5 resize-y"></textarea>
-              <p data-error="note" class="text-xs text-bk-fg font-bold mt-1 min-h-4" aria-live="polite"></p>
+              <p data-error="note" class="text-xs text-bk-error font-bold mt-1 min-h-4" aria-live="polite"></p>
             </div>
             <fieldset class="sm:col-span-2 mt-2" aria-describedby="shipping-error">
               <legend class="font-bold text-sm mb-2">روش ارسال</legend>
@@ -96,7 +96,7 @@
                   <p><b>تلفن:</b> <a id="pickup-phone" class="ltr-text underline decoration-bk-red decoration-2 underline-offset-4"></a></p>
                 </div>
               </div>
-              <p id="shipping-error" data-error="shipping" class="text-xs text-bk-fg font-bold mt-1 min-h-4" aria-live="polite"></p>
+              <p id="shipping-error" data-error="shipping" class="text-xs text-bk-error font-bold mt-1 min-h-4" aria-live="polite"></p>
             </fieldset>
             <div class="sm:col-span-2 text-xs leading-6 border border-bk-line bg-bk-bg p-3 mt-2">
               <p class="font-bold">روش پرداخت: پرداخت اینترنتی</p>

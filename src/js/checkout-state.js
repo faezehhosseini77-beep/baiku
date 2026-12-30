@@ -11,7 +11,7 @@
 */
 import { toEnglishDigits } from "./utils.js";
 import { toQuote } from "./api/mappers.js";
-import { waitText } from "./auth-state.js";
+import { normalizeMobile, waitText } from "./auth-state.js";
 
 export const PAYMENT_METHOD = "online";
 export const TAX_NOTE = "مبلغ‌ها بدون مالیات است.";
@@ -22,7 +22,7 @@ export const TAX_NOTE = "مبلغ‌ها بدون مالیات است.";
 export function statusNote(row) {
   switch (row.status) {
     case "out_of_stock":
-      return "ناموجود؛ در سفارش نمی‌آید.";
+      return "فعلاً موجودی ندارد و در سفارش نمی‌آید؛ برای خرید تماس بگیرید.";
     case "unavailable":
       return "این کالا دیگر فروخته نمی‌شود؛ آن را از سبد حذف کنید.";
     case "quantity_reduced":
@@ -98,7 +98,7 @@ const digits = (v) => toEnglishDigits(String(v ?? "")).replace(/[\s-]/g, "");
 // همان قاعده‌های سرور (PlaceOrderRequest)؛ پیام‌ها هم همان‌اند
 const RULES = [
   ["fullName", (v) => v.trim().length >= 3 && v.trim().length <= 100, "نام و نام خانوادگی را کامل وارد کنید."],
-  ["mobile", (v) => /^09\d{9}$/.test(digits(v)), "شماره‌ی همراه باید ۱۱ رقم و با ۰۹ شروع شود."],
+  ["mobile", (v) => normalizeMobile(v) !== null, "شماره‌ی همراه درست نیست؛ مثل ۰۹۱۲۳۴۵۶۷۸۹ یا ⁦+۹۸۹۱۲۳۴۵۶۷۸۹⁩ وارد کنید."],
   ["province", (v) => v.trim().length >= 2 && v.trim().length <= 60, "استان را وارد کنید."],
   ["city", (v) => v.trim().length >= 2 && v.trim().length <= 60, "شهر را وارد کنید."],
   ["postal", (v) => /^\d{10}$/.test(digits(v)), "کد پستی ۱۰ رقمی را وارد کنید."],
@@ -131,7 +131,7 @@ export function addressPayload(values) {
   const text = (name) => String(values[name] ?? "").trim();
   return {
     recipient_name: text("fullName"),
-    recipient_phone: digits(values.mobile),
+    recipient_phone: normalizeMobile(values.mobile) ?? digits(values.mobile),
     province: text("province"),
     city: text("city"),
     postal_code: digits(values.postal),

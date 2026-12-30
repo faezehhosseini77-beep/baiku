@@ -16,7 +16,7 @@ import { getSpec } from "./product-card.js";
 import { describeError } from "./ui/load-state.js";
 import { PAGE, SUGGEST_PER_PAGE, createSuggester, routeFor, searchable, summarize } from "./search-state.js";
 
-const LABEL = { tire: "لاستیک", oil: "روغن موتور" };
+const LABEL = { tire: "لاستیک", oil: "روغن" };
 
 // مثال‌های ثابت وقتی هنوز چیزی تایپ نشده
 const EXAMPLES = [

@@ -17,7 +17,7 @@ return [
     // (*.html at the repo root) and public/robots.txt have it written in them.
     'url' => 'https://baikucyclet.com',
 
-    // Pages of the sitemap besides the products. parts.html and accessories.html join when
+    // Pages of the sitemap besides the products. parts.html, accessories.html and others.html join when
     // they have products; until then they only say "coming soon".
     'sitemap' => ['/', '/tires.html', '/oils.html', '/guide.html', '/about.html', '/contact.html', '/terms.html', '/privacy.html'],
 
@@ -28,6 +28,7 @@ return [
         'oils.html' => 'oils.html',
         'parts.html' => 'parts.html',
         'accessories.html' => 'accessories.html',
+        'others.html' => 'others.html',
         'product.html' => 'product.html',
         'guide.html' => 'guide.html',
         'about.html' => 'about.html',

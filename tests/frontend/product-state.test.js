@@ -36,7 +36,7 @@ test("default variant: the one in the url, else the first in stock, else the fir
 test("the chosen variant drives price, stock, cap and spec fields; never a stock count", () => {
   const variant = (id, size, price, inStock, max) => ({
     id, sku: `T-${id}`, label: size, price, compare_at_price: null, in_stock: inStock, max_orderable: max,
-    tire: { size, width: "90", aspect_ratio: 90, rim_diameter: 17, position: "rear", tube_type: "tube", load_index: null, speed_rating: null },
+    tire: { size, width: "90", aspect_ratio: 90, rim_diameter: 17, tube_type: "tube", load_index: null, speed_rating: null },
   });
   const product = toProduct({
     id: 1, slug: "tire-demo-1", name: "لاستیک", kind: "tire", category: { slug: "tires", kind: "tire" }, brand: { slug: "b", name: "B" },

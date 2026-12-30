@@ -2,19 +2,26 @@
 import "./common.js"; // منو، جستجو، سبد خرید و ورود
 import { bikes } from "../data/bikes.js"; // سازگاری تأییدشده هنوز محلی است
 import { fetchProduct, fetchProducts } from "./api.js";
+import { withDate } from "./api/mappers.js";
 import { page } from "./links.js";
 import { productCard, attachCardEvents, getSpec } from "./product-card.js";
 import { specTableHtml } from "./specs.js";
 import { cartLine } from "./cart-store.js";
 import { clampQty, galleryImages, pickVariant, showCompareAt, slugFromUrl, stepImage, variantIdFromUrl, withVariant } from "./product-state.js";
 import { mountLoader, skeletonLines } from "./ui/states.js";
-import { formatPrice, escapeHtml, stockBadge } from "./utils.js";
+import { callButton, formatPrice, escapeHtml, stockBadge } from "./utils.js";
 
 const root = document.getElementById("product-root");
 const slug = slugFromUrl(location.search, location.pathname);
 
 const PAGE = { tire: page("tires.html"), oil: page("oils.html") };
-const CATEGORY_LABEL = { tire: "لاستیک موتورسیکلت", oil: "روغن موتور" };
+const CATEGORY_LABEL = { tire: "لاستیک موتورسیکلت", oil: "روغن‌ها" };
+/* ---------- «خرید قسطی»: فعلاً غیرفعال؛ وقتی شرایطش مشخص شد، disabled و «به‌زودی» برداشته شود ---------- */
+const INSTALLMENT_BUTTON = `
+  <button type="button" disabled data-installment class="btn-outline h-12 px-5 text-sm w-full sm:w-auto opacity-60 pointer-events-none">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>
+    خرید قسطی <span class="text-[11px] font-normal">(به‌زودی)</span>
+  </button>`;
 const link = "hover:underline hover:decoration-bk-red hover:decoration-2 hover:underline-offset-4 transition";
 
 /* ---------- «پیدا نشد» (slug نامعتبر یا پاسخ ۴۰۴) ---------- */
@@ -81,7 +88,7 @@ function start(product) {
     if (variants.length < 2) return "";
     return `
       <fieldset>
-        <legend class="text-sm font-bold mb-2">انتخاب ${p.category === "tire" ? "سایز" : p.category === "oil" ? "حجم" : "نوع"}</legend>
+        <legend class="text-sm font-bold mb-2">انتخاب ${p.category === "tire" ? (variants.some((v) => v.productionDate) ? "سایز و تاریخ تولید" : "سایز") : p.category === "oil" && variants.every((v) => v.volume) ? "حجم" : "نوع"}</legend>
         <div class="flex flex-wrap gap-2">
           ${variants
             .map(
@@ -90,6 +97,7 @@ function start(product) {
               <input type="radio" name="variant" value="${v.variantId}" data-p-variant class="peer sr-only" ${v.variantId === variant?.variantId ? "checked" : ""} />
               <span class="flex flex-col items-center min-w-24 px-3 py-2 border border-bk-line text-sm peer-checked:border-bk-red peer-checked:bg-bk-red/10 peer-focus-visible:outline-2 peer-focus-visible:outline-bk-red ${v.inStock ? "" : "text-bk-muted"}">
                 <span class="ltr-text font-bold">${escapeHtml(v.label)}</span>
+                ${v.productionDate ? `<span class="text-[11px]">تولید <bdi>${escapeHtml(v.productionDate)}</bdi></span>` : ""}
                 ${v.inStock ? `<span class="text-[11px] text-bk-muted">${formatPrice(v.price)} تومان</span>` : stockBadge(false, "text-[11px] px-1.5")}
               </span>
             </label>`
@@ -117,9 +125,8 @@ function start(product) {
           <span aria-live="polite">${formatPrice(qty)}</span>
           <button type="button" data-p-qty="-1" class="text-lg cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed" aria-label="کاهش تعداد" ${canBuy && qty > 1 ? "" : "disabled"}>−</button>
         </div>
-        <button type="button" data-p-add ${canBuy ? "" : "disabled"} class="${canBuy ? "btn-primary" : "bg-bk-line text-bk-muted cursor-not-allowed"} h-12 px-8 text-sm flex-1 sm:flex-none flex items-center justify-center font-bold">
-          ${canBuy ? "افزودن به سبد" : "ناموجود"}
-        </button>
+        ${canBuy ? '<button type="button" data-p-add class="btn-primary h-12 px-8 text-sm flex-1 sm:flex-none">افزودن به سبد</button>' : callButton("h-12 px-8 text-sm flex-1 sm:flex-none")}
+        ${INSTALLMENT_BUTTON}
       </div>
       <p class="text-xs text-bk-muted min-h-5" aria-live="polite" data-p-note>${escapeHtml(note || (canBuy && atCap && qty > 1 ? "بیشتر از این تعداد قابل سفارش نیست." : ""))}</p>`;
   }
@@ -275,7 +282,7 @@ function start(product) {
       return renderBuyBox();
     }
     if (e.target.closest("[data-p-add]") && p.inStock && p.maxOrderable > 0) {
-      const { added, capped } = window.Cart.add(cartLine(p, variant, getSpec(p)), qty);
+      const { added, capped } = window.Cart.add(cartLine(p, variant, withDate(getSpec(p), p.productionDate)), qty);
       note = capped
         ? added > 0
           ? "فقط بخشی از این تعداد اضافه شد؛ سبد به سقف قابل سفارش این کالا رسیده است."

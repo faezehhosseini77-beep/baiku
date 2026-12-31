@@ -9,6 +9,7 @@ use App\Enums\TubeType;
 use App\Filament\Resources\Products\Pages\CreateProduct;
 use App\Filament\Resources\Products\Pages\EditProduct;
 use App\Filament\Resources\Products\Pages\ListProducts;
+use App\Filament\Support\PhotoUpload;
 use App\Filament\Support\PriceInput;
 use App\Models\Category;
 use App\Models\Product;
@@ -266,9 +267,9 @@ class ProductResource extends Resource
         return Section::make('۴. عکس‌ها')
             ->description('عکس اول، عکس اصلی در فهرست محصولات است. ترتیب را با کشیدن عکس‌ها عوض کنید. در سایت فقط نسخه‌های WebP بازسازی‌شده نمایش داده می‌شود.')
             ->schema([
-                SpatieMediaLibraryFileUpload::make('photos')
+                PhotoUpload::shrink(SpatieMediaLibraryFileUpload::make('photos'), Product::PHOTO_MAX_BYTES, Product::PHOTO_MIN_SIDE)
                     ->hiddenLabel()
-                    ->helperText('JPEG، PNG یا WebP؛ حداکثر '.Product::MAX_PHOTOS.' عکس، هر کدام ۵ مگابایت، بین '.Product::PHOTO_MIN_SIDE.' و '.Product::PHOTO_MAX_SIDE.' پیکسل.')
+                    ->helperText('JPEG، PNG یا WebP؛ حداکثر '.Product::MAX_PHOTOS.' عکس، هر ضلع حداقل '.Product::PHOTO_MIN_SIDE.' پیکسل. عکس بزرگ خودکار کوچک می‌شود و پس‌زمینهٔ شفاف می‌ماند. عکس HEIC آیفون را اول با فرمت PNG یا JPEG ذخیره کنید.')
                     ->collection(Product::PHOTOS)
                     // Filament would otherwise pass its own default disk ('local'); MediaDisks refuses it too.
                     ->disk(MediaDisks::ORIGINALS)
@@ -282,10 +283,6 @@ class ProductResource extends Resource
                     ->image()
                     ->acceptedFileTypes(ImageInspector::MIME_TYPES)
                     ->validationAttribute('عکس')
-                    ->validationMessages([
-                        'mimetypes' => 'فقط عکس JPEG، PNG یا WebP پذیرفته می‌شود.',
-                        'image' => 'فقط عکس JPEG، PNG یا WebP پذیرفته می‌شود.',
-                    ])
                     ->maxSize(intdiv(Product::PHOTO_MAX_BYTES, 1024))
                     ->rules([new ValidImage(Product::PHOTO_MAX_BYTES, Product::PHOTO_MAX_SIDE, Product::PHOTO_MIN_SIDE)])
                     ->panelLayout('grid'),

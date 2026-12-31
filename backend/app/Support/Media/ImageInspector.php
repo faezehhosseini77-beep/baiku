@@ -18,6 +18,9 @@ final class ImageInspector
 {
     public const MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
+    /** Also shown by the browser. HEIC is what an iPhone saves; GD cannot read it. */
+    public const TYPE_MESSAGE = 'فقط عکس JPEG، PNG یا WebP پذیرفته می‌شود. اگر عکس آیفون (HEIC) است، آن را با فرمت PNG یا JPEG ذخیره کنید و دوباره بفرستید.';
+
     /** File extension for each accepted type. */
     public const EXTENSIONS = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
 
@@ -46,7 +49,7 @@ final class ImageInspector
         $mime = (new finfo(FILEINFO_MIME_TYPE))->file($path);
 
         if (! in_array($mime, self::MIME_TYPES, true)) {
-            return 'فقط عکس JPEG، PNG یا WebP پذیرفته می‌شود.';
+            return self::TYPE_MESSAGE;
         }
 
         $info = @getimagesize($path);

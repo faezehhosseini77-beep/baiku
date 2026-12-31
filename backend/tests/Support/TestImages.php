@@ -29,6 +29,26 @@ final class TestImages
         return UploadedFile::fake()->createWithContent($name, substr($jpeg, 0, 2).$app1.substr($jpeg, 2));
     }
 
+    /** The start of an iPhone photo: enough for its real type to be seen. */
+    public static function heic(string $name): UploadedFile
+    {
+        return UploadedFile::fake()->createWithContent($name, pack('N', 24).'ftypheic'.pack('N', 0).'mif1heic'.str_repeat("\0", 400));
+    }
+
+    /** A solid square on a transparent background, as a phone cuts it out. */
+    public static function cutOut(string $name, string $format): UploadedFile
+    {
+        $image = imagecreatetruecolor(1800, 1800);
+        imagealphablending($image, false);
+        imagesavealpha($image, true);
+        imagefill($image, 0, 0, imagecolorallocatealpha($image, 0, 0, 0, 127));
+        imagefilledrectangle($image, 500, 500, 1300, 1300, imagecolorallocate($image, 200, 30, 30));
+        ob_start();
+        $format === 'png' ? imagepng($image) : imagewebp($image, null, 90);
+
+        return UploadedFile::fake()->createWithContent($name, (string) ob_get_clean());
+    }
+
     /**
      * Files that claim to be images and are not, or are images of a refused kind.
      *

@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\Sms\AdminPhones;
 use App\Support\Media\MediaDisks;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -220,7 +221,19 @@ class CheckProductionCommand extends Command
             return 'KAVENEGAR_API_KEY خالی است.';
         }
 
-        foreach (['login' => 'KAVENEGAR_LOGIN_TEMPLATE', 'order' => 'KAVENEGAR_ORDER_TEMPLATE'] as $template => $key) {
+        $templates = ['login' => 'KAVENEGAR_LOGIN_TEMPLATE', 'order' => 'KAVENEGAR_ORDER_TEMPLATE'];
+        $admins = AdminPhones::fromConfig();
+
+        if ($admins->invalid !== []) {
+            return 'در KAVENEGAR_ADMIN_PHONES این موردها شمارهٔ موبایل درستی نیستند (به ترتیب نوشتن): '.implode('، ', $admins->invalid).'.';
+        }
+
+        // No admin numbers: that SMS is off, so its template is not needed.
+        if ($admins->valid !== []) {
+            $templates['admin_order'] = 'KAVENEGAR_ADMIN_ORDER_TEMPLATE';
+        }
+
+        foreach ($templates as $template => $key) {
             if (preg_match('/^[A-Za-z0-9-]+\z/', (string) config("sms.kavenegar.templates.{$template}")) !== 1) {
                 return "{$key} خالی یا نادرست است؛ نام الگو انگلیسی و بدون فاصله و «_» است.";
             }

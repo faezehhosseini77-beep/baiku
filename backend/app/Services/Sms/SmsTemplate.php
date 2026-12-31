@@ -7,4 +7,5 @@ enum SmsTemplate: string
 {
     case Login = 'login';
     case Order = 'order';
+    case AdminOrder = 'admin_order';
 }

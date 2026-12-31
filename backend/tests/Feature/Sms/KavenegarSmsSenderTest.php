@@ -30,7 +30,7 @@ class KavenegarSmsSenderTest extends TestCase
         config([
             'sms.driver' => 'kavenegar',
             'sms.kavenegar.api_key' => self::KEY,
-            'sms.kavenegar.templates' => ['login' => 'baikulogin', 'order' => 'baikuorder'],
+            'sms.kavenegar.templates' => ['login' => 'baikulogin', 'order' => 'baikuorder', 'admin_order' => 'baikuadmin'],
         ]);
     }
 
@@ -80,6 +80,18 @@ class KavenegarSmsSenderTest extends TestCase
 
         Http::assertSentCount(1);
         Http::assertSent(fn (Request $r) => $r->data() === ['receptor' => self::PHONE, 'token' => 'BK-7K3M9QX2TA', 'template' => 'baikuorder']);
+    }
+
+    public function test_the_admin_notice_uses_its_own_template_and_the_same_hyphen_rule(): void
+    {
+        Http::fake([self::URL => Http::sequence()->push(self::answer(431), 431)->push(self::answer(200))]);
+
+        $this->sender()->send(self::PHONE, SmsMessage::adminOrder('BK-7K3M9QX2TA'));
+
+        $this->assertSame([
+            ['receptor' => self::PHONE, 'token' => 'BK-7K3M9QX2TA', 'template' => 'baikuadmin'],
+            ['receptor' => self::PHONE, 'token' => 'BK7K3M9QX2TA', 'template' => 'baikuadmin'],
+        ], Http::recorded()->map(fn (array $pair) => $pair[0]->data())->all());
     }
 
     public function test_an_order_number_refused_for_its_hyphen_goes_out_without_it(): void

@@ -26,10 +26,21 @@ final readonly class SmsMessage
 
     public static function orderPlaced(string $orderNumber): self
     {
+        return self::order(SmsTemplate::Order, $orderNumber, "سفارش شما با کد {$orderNumber} در بایکو ثبت شد.");
+    }
+
+    /** For the shop itself, not the customer. */
+    public static function adminOrder(string $orderNumber): self
+    {
+        return self::order(SmsTemplate::AdminOrder, $orderNumber, "سفارش جدید با کد {$orderNumber} در بایکو ثبت و پرداخت شد.");
+    }
+
+    private static function order(SmsTemplate $template, string $orderNumber, string $text): self
+    {
         if (preg_match('/^[A-Z0-9-]+\z/', $orderNumber) !== 1) {
             throw new InvalidArgumentException('An order number is Latin capitals, digits and hyphens.');
         }
 
-        return new self(SmsTemplate::Order, $orderNumber, "سفارش شما با کد {$orderNumber} در بایکو ثبت شد.");
+        return new self($template, $orderNumber, $text);
     }
 }

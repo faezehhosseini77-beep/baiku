@@ -41,6 +41,7 @@ class AdminPanelProvider extends PanelProvider
             ->brandName('BAIKU — پنل مدیریت')
             ->renderHook(PanelsRenderHook::HEAD_START, fn () => view('partials.favicon'))
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('partials.price-input'))
+            ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('partials.photo-upload'))
             ->defaultAvatarProvider(LocalAvatarProvider::class) // no user names sent to ui-avatars.com
             ->colors([
                 'primary' => Color::Red,

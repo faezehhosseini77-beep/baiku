@@ -80,11 +80,52 @@ class ProductPhotosTest extends TestCase
 
         // what the browser check showed: a plain Persian message, not a MIME list
         $page = $this->edit(['photos' => [TestImages::fakes()['php named .jpg']]]);
-        $this->assertContains('فقط عکس JPEG، PNG یا WebP پذیرفته می‌شود.', $page->errors()->all());
+        $this->assertContains(ImageInspector::TYPE_MESSAGE, $page->errors()->all());
 
         $this->assertSame(0, Media::count());
         $this->assertSame([], Storage::disk('media-originals')->allFiles());
         $this->assertSame([], Storage::disk('uploads')->allFiles());
+    }
+
+    public function test_a_heic_photo_is_refused_with_what_to_do_whatever_its_name(): void
+    {
+        foreach (['IMG_0001.HEIC', 'IMG_0001.jpg'] as $name) {
+            $page = $this->edit(['photos' => [TestImages::heic($name)]])->assertHasFormErrors(['photos']);
+
+            $this->assertContains(ImageInspector::TYPE_MESSAGE, $page->errors()->all(), $name);
+        }
+
+        foreach (['HEIC', 'PNG یا JPEG ذخیره کنید'] as $part) {
+            $this->assertStringContainsString($part, ImageInspector::TYPE_MESSAGE);
+        }
+        $this->assertSame(0, Media::count());
+    }
+
+    public function test_the_form_tells_the_browser_to_shrink_photos_within_the_servers_limits(): void
+    {
+        $html = $this->get(EditProduct::getUrl(['record' => $this->product]))->assertOk()->getContent();
+
+        $this->assertStringContainsString('window.baikuPhotoField', $html);
+        $this->assertSame(1, preg_match('/x-effect="pond &amp;&amp; baikuPhotoField\(\$data, JSON\.parse\(\'(.*?)\'\)\)"|x-effect="pond && baikuPhotoField\(\$data, JSON\.parse\(\'(.*?)\'\)\)"/', $html, $match));
+        $options = json_decode(json_decode('"'.end($match).'"'), true);
+        $this->assertSame(['maxSide' => 2000, 'minSide' => Product::PHOTO_MIN_SIDE, 'maxBytes' => Product::PHOTO_MAX_BYTES], $options['limits']);
+        $this->assertSame(ImageInspector::TYPE_MESSAGE, $options['typeMessage']);
+    }
+
+    /** What the browser sends for a cut-out that was too heavy as PNG. */
+    public function test_a_transparent_photo_stays_transparent_on_the_site(): void
+    {
+        foreach (['png', 'webp'] as $format) {
+            $this->edit(['photos' => [TestImages::cutOut("cut.{$format}", $format)]])->assertHasNoFormErrors();
+        }
+
+        $files = Storage::disk('uploads')->allFiles();
+        $this->assertNotEmpty($files);
+        foreach ($files as $file) {
+            $image = imagecreatefromstring(Storage::disk('uploads')->get($file));
+            $this->assertSame(127, imagecolorsforindex($image, imagecolorat($image, 5, 5))['alpha'], "{$file}: clear corner");
+            $this->assertSame(0, imagecolorsforindex($image, imagecolorat($image, intdiv(imagesx($image), 2), intdiv(imagesy($image), 2)))['alpha'], "{$file}: solid middle");
+        }
     }
 
     public function test_size_and_dimension_limits(): void

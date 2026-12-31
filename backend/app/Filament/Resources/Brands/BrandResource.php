@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Brands;
 use App\Filament\Resources\Brands\Pages\CreateBrand;
 use App\Filament\Resources\Brands\Pages\EditBrand;
 use App\Filament\Resources\Brands\Pages\ListBrands;
+use App\Filament\Support\PhotoUpload;
 use App\Models\Brand;
 use App\Support\Media\ImageInspector;
 use App\Support\Media\MediaDisks;
@@ -69,7 +70,7 @@ class BrandResource extends Resource
                 Toggle::make('is_active')
                     ->label('فعال')
                     ->default(true),
-                SpatieMediaLibraryFileUpload::make('logo')
+                PhotoUpload::explainTypes(SpatieMediaLibraryFileUpload::make('logo'))
                     ->label('لوگو')
                     ->helperText('JPEG، PNG یا WebP، حداکثر ۲ مگابایت و ۴۰۰۰ پیکسل. در سایت نسخهٔ WebP بازسازی‌شده نمایش داده می‌شود.')
                     ->collection(Brand::LOGO)
@@ -82,10 +83,6 @@ class BrandResource extends Resource
                     ->image()
                     ->acceptedFileTypes(ImageInspector::MIME_TYPES)
                     ->validationAttribute('لوگو')
-                    ->validationMessages([
-                        'mimetypes' => 'فقط عکس JPEG، PNG یا WebP پذیرفته می‌شود.',
-                        'image' => 'فقط عکس JPEG، PNG یا WebP پذیرفته می‌شود.',
-                    ])
                     ->maxSize(self::LOGO_MAX_KB)
                     ->rules([new ValidImage(self::LOGO_MAX_KB * 1024, self::LOGO_MAX_PIXELS)])
                     ->columnSpanFull(),

@@ -13,10 +13,10 @@ final class LogSmsSender implements SmsSender
 {
     public function __construct(private readonly string $channel) {}
 
-    public function send(string $phone, string $message): void
+    public function send(string $phone, SmsMessage $message): void
     {
         MobileNumber::assertValid($phone);
 
-        Log::channel($this->channel)->info('SMS (log driver, not sent)', ['to' => $phone, 'message' => $message]);
+        Log::channel($this->channel)->info('SMS (log driver, not sent)', ['to' => $phone, 'message' => $message->text]);
     }
 }

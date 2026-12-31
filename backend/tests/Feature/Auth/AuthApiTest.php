@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Models\OtpCode;
 use App\Models\User;
 use App\Services\Sms\FakeSmsSender;
+use App\Services\Sms\SmsMessage;
 use App\Services\Sms\SmsSender;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -157,7 +158,7 @@ class AuthApiTest extends TestCase
     {
         $this->app->instance(SmsSender::class, new class implements SmsSender
         {
-            public function send(string $phone, string $message): void
+            public function send(string $phone, SmsMessage $message): void
             {
                 throw new RuntimeException('provider secret: api-key-123');
             }

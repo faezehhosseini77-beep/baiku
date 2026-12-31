@@ -16,11 +16,11 @@ final class FakeSmsSender implements SmsSender
     /** @var list<array{to: string, message: string}> */
     private array $sent = [];
 
-    public function send(string $phone, string $message): void
+    public function send(string $phone, SmsMessage $message): void
     {
         MobileNumber::assertValid($phone);
 
-        $this->sent[] = ['to' => $phone, 'message' => $message];
+        $this->sent[] = ['to' => $phone, 'message' => $message->text];
     }
 
     /**

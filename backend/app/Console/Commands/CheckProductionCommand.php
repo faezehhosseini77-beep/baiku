@@ -211,6 +211,21 @@ class CheckProductionCommand extends Command
             return "درایور «{$driver}» در config/sms.php تعریف نشده است.";
         }
 
+        return $driver === 'kavenegar' ? $this->kavenegarProblem() : null;
+    }
+
+    private function kavenegarProblem(): ?string
+    {
+        if (trim((string) config('sms.kavenegar.api_key')) === '') {
+            return 'KAVENEGAR_API_KEY خالی است.';
+        }
+
+        foreach (['login' => 'KAVENEGAR_LOGIN_TEMPLATE', 'order' => 'KAVENEGAR_ORDER_TEMPLATE'] as $template => $key) {
+            if (preg_match('/^[A-Za-z0-9-]+\z/', (string) config("sms.kavenegar.templates.{$template}")) !== 1) {
+                return "{$key} خالی یا نادرست است؛ نام الگو انگلیسی و بدون فاصله و «_» است.";
+            }
+        }
+
         return null;
     }
 

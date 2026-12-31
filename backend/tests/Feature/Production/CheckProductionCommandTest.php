@@ -99,6 +99,8 @@ class CheckProductionCommandTest extends TestCase
             'kavenegar without a key' => [fn () => config(['sms.kavenegar.api_key' => null]), 'KAVENEGAR_API_KEY خالی است'],
             'kavenegar without a login template' => [fn () => config(['sms.kavenegar.templates.login' => '']), 'KAVENEGAR_LOGIN_TEMPLATE'],
             'kavenegar order template with an underline' => [fn () => config(['sms.kavenegar.templates.order' => 'baiku_order']), 'KAVENEGAR_ORDER_TEMPLATE'],
+            'admin numbers without a template' => [fn () => config(['sms.admin_phones' => '09121111111', 'sms.kavenegar.templates.admin_order' => null]), 'KAVENEGAR_ADMIN_ORDER_TEMPLATE'],
+            'a mistyped admin number' => [fn () => config(['sms.admin_phones' => '09121111111,0912']), '(به ترتیب نوشتن): 2.'],
             'payment sandbox driver' => [fn () => config(['payment.driver' => 'sandbox']), 'درگاه پرداخت (PAYMENT_DRIVER)'],
             'payment fake driver' => [fn () => config(['payment.driver' => 'fake']), 'پول واقعی نمی‌گیرد'],
             'payment driver empty' => [fn () => config(['payment.driver' => '']), 'درگاه پرداخت واقعی را تنظیم کنید'],
@@ -120,6 +122,22 @@ class CheckProductionCommandTest extends TestCase
             ->expectsOutputToContain($expected)
             ->expectsOutputToContain('مورد درست نیست')
             ->assertFailed();
+    }
+
+    public function test_admin_numbers_with_their_template_pass_and_are_optional(): void
+    {
+        config(['sms.admin_phones' => '', 'sms.kavenegar.templates.admin_order' => null]);
+        $this->artisan('baiku:check-production')->assertSuccessful();
+
+        config(['sms.admin_phones' => '09121111111,09351111111', 'sms.kavenegar.templates.admin_order' => 'baikuadmin']);
+        $this->artisan('baiku:check-production')->assertSuccessful();
+    }
+
+    public function test_a_mistyped_admin_number_is_not_printed(): void
+    {
+        config(['sms.admin_phones' => '091211111119']);
+
+        $this->artisan('baiku:check-production')->doesntExpectOutputToContain('091211111119')->assertFailed();
     }
 
     public function test_an_unreachable_database_fails_without_printing_connection_details(): void
@@ -153,6 +171,7 @@ class CheckProductionCommandTest extends TestCase
         $this->assertSame('', $template['DB_PASSWORD'], 'no password committed');
         $this->assertSame('', $template['SMS_DRIVER'], 'no development SMS driver in the production template');
         $this->assertSame('', $template['KAVENEGAR_API_KEY'], 'no key committed');
+        $this->assertSame('', $template['KAVENEGAR_ADMIN_PHONES'], 'no number committed');
     }
 
     public function test_the_template_placeholder_host_fails_until_it_is_replaced(): void

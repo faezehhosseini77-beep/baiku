@@ -13,6 +13,7 @@ use App\Services\Sms\FakeSmsSender;
 use App\Services\Sms\SmsSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -56,7 +57,7 @@ class OrderPlacedSmsTest extends TestCase
         config([
             'sms.driver' => 'kavenegar',
             'sms.kavenegar.api_key' => 'secret-key-123',
-            'sms.kavenegar.templates' => ['login' => 'baikulogin', 'order' => 'baikuorder'],
+            'sms.kavenegar.templates' => ['login' => 'baikulogin', 'order' => 'baikuorder', 'admin_order' => 'baikuadmin'],
         ]);
         $this->app->forgetInstance(SmsSender::class);
         Http::preventStrayRequests();
@@ -141,5 +142,83 @@ class OrderPlacedSmsTest extends TestCase
 
         $this->assertSame(OrderStatus::Pending, $order->fresh()->status);
         Log::shouldHaveReceived('error')->once();
+    }
+
+    public function test_a_paid_order_is_also_texted_to_every_admin_number_once(): void
+    {
+        config(['sms.admin_phones' => '09121111111, +989352222222،۰۹۱۲۱۱۱۱۱۱۱,']); // spaces, forms and a repeat
+        $order = $this->order();
+        $payment = $this->started($order);
+        $this->sms()->assertNothingSent();
+
+        $this->returnFromBank($payment);
+        $this->returnFromBank($payment);
+
+        $this->assertSame([self::PHONE, '09121111111', '09352222222'], array_column($this->sms()->sent(), 'to'));
+        $this->assertSame("سفارش جدید با کد {$order->order_number} در بایکو ثبت و پرداخت شد.", $this->sms()->lastMessageTo('09121111111'));
+        $this->sms()->assertSentTo(self::PHONE, fn (string $message) => str_contains($message, 'سفارش شما'));
+    }
+
+    public function test_an_unpaid_order_is_not_texted_to_the_admins(): void
+    {
+        config(['sms.admin_phones' => '09121111111']);
+        $payment = $this->started($this->order());
+        app(PaymentGateway::class)->willFail();
+
+        $this->returnFromBank($payment);
+
+        $this->sms()->assertNothingSent();
+    }
+
+    public function test_a_failing_admin_message_stops_no_other_and_is_logged_without_the_number(): void
+    {
+        config(['sms.admin_phones' => '09121111111,0912,09352222222']);
+        $order = $this->order();
+        $payment = $this->started($order);
+        $this->useKavenegar();
+        $delivered = [];
+        Http::fake(function (Request $request) use (&$delivered) {
+            if ($request['receptor'] === '09121111111') {
+                throw new ConnectionException('timed out for https://api.kavenegar.com/v1/secret-key-123/');
+            }
+            $delivered[] = [$request['receptor'], $request['template']];
+
+            return Http::response(['return' => ['status' => 200]]);
+        });
+        $logged = [];
+        Log::shouldReceive('error')->andReturnUsing(function (string $message, array $context) use (&$logged): void {
+            $logged[] = $message.json_encode($context);
+        });
+
+        $this->returnFromBank($payment);
+
+        $this->assertSame(OrderStatus::Pending, $order->fresh()->status);
+        $this->assertSame([[self::PHONE, 'baikuorder'], ['09352222222', 'baikuadmin']], $delivered);
+        $this->assertCount(2, $logged, 'the mistyped entry and the failed message');
+        $this->assertStringContainsString('"entries":[2]', $logged[0]);
+        $this->assertStringContainsString('Admin order SMS was not sent.', $logged[1]);
+        foreach (['secret-key-123', '09121111111'] as $secret) {
+            $this->assertStringNotContainsString($secret, implode($logged));
+        }
+    }
+
+    public function test_a_failing_customer_message_does_not_stop_the_admins(): void
+    {
+        config(['sms.admin_phones' => '09121111111']);
+        $payment = $this->started($this->order());
+        $this->useKavenegar();
+        $delivered = [];
+        Http::fake(function (Request $request) use (&$delivered) {
+            if ($request['template'] === 'baikuorder') {
+                return Http::response(['return' => ['status' => 424]], 424);
+            }
+            $delivered[] = $request['receptor'];
+
+            return Http::response(['return' => ['status' => 200]]);
+        });
+
+        $this->returnFromBank($payment);
+
+        $this->assertSame(['09121111111'], $delivered);
     }
 }

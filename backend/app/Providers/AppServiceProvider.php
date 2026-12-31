@@ -31,7 +31,12 @@ class AppServiceProvider extends ServiceProvider
                 throw new InvalidArgumentException("Unknown SMS driver [{$driver}]: see config/sms.php.");
             }
 
-            return $app->make($class, ['channel' => (string) config('sms.log_channel')]);
+            return $app->make($class, [
+                'channel' => (string) config('sms.log_channel'),
+                'apiKey' => (string) config('sms.kavenegar.api_key'),
+                'templates' => (array) config('sms.kavenegar.templates'),
+                'timeout' => max(1, (int) config('sms.kavenegar.timeout')),
+            ]);
         });
 
         // Stage 10-1: one payment gateway per application, chosen by PAYMENT_DRIVER (config/payment.php).

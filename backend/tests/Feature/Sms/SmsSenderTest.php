@@ -4,6 +4,7 @@ namespace Tests\Feature\Sms;
 
 use App\Services\Sms\FakeSmsSender;
 use App\Services\Sms\LogSmsSender;
+use App\Services\Sms\SmsMessage;
 use App\Services\Sms\SmsSender;
 use Illuminate\Support\Facades\File;
 use InvalidArgumentException;
@@ -52,7 +53,7 @@ class SmsSenderTest extends TestCase
         $sender = $this->resolve('log');
         $this->assertInstanceOf(LogSmsSender::class, $sender);
 
-        $sender->send('09121234567', "کد ورود شما به BAIKU: 123456\nخط دوم");
+        $sender->send('09121234567', SmsMessage::loginCode('123456'));
 
         $log = File::get($this->logFile);
         $this->assertStringContainsString('SMS (log driver, not sent)', $log);
@@ -105,7 +106,7 @@ class SmsSenderTest extends TestCase
     {
         foreach (['fake', 'log'] as $driver) {
             try {
-                $this->resolve($driver)->send($phone, 'x');
+                $this->resolve($driver)->send($phone, SmsMessage::loginCode('123456'));
                 $this->fail("{$driver} accepted ".json_encode($phone));
             } catch (InvalidArgumentException) {
                 $this->addToAssertionCount(1);
@@ -123,16 +124,18 @@ class SmsSenderTest extends TestCase
         $sms = app(SmsSender::class);
         $sms->assertNothingSent();
 
-        $sms->send('09121234567', 'first');
-        $sms->send('09351234567', 'other');
-        $sms->send('09121234567', 'second');
+        $first = SmsMessage::loginCode('111111');
+        $second = SmsMessage::orderPlaced('BK-7K3M9QX2TA');
+        $sms->send('09121234567', $first);
+        $sms->send('09351234567', SmsMessage::loginCode('222222'));
+        $sms->send('09121234567', $second);
 
         $this->assertCount(3, $sms->sent());
-        $this->assertSame(['first', 'second'], array_column($sms->sent('09121234567'), 'message'));
-        $this->assertSame('second', $sms->lastMessageTo('09121234567'));
+        $this->assertSame([$first->text, $second->text], array_column($sms->sent('09121234567'), 'message'));
+        $this->assertSame($second->text, $sms->lastMessageTo('09121234567'));
         $this->assertNull($sms->lastMessageTo('09191234567'));
         $sms->assertSentTo('09121234567', times: 2);
-        $sms->assertSentTo('09121234567', fn (string $message) => $message === 'first');
+        $sms->assertSentTo('09121234567', fn (string $message) => $message === $first->text);
         $sms->assertSentTo('09191234567', times: 0);
 
         try {

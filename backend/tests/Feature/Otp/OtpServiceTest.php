@@ -7,6 +7,7 @@ use App\Services\Otp\OtpCheck;
 use App\Services\Otp\OtpService;
 use App\Services\Otp\OtpThrottled;
 use App\Services\Sms\FakeSmsSender;
+use App\Services\Sms\SmsMessage;
 use App\Services\Sms\SmsSender;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -253,7 +254,7 @@ class OtpServiceTest extends TestCase
 
         $this->app->instance(SmsSender::class, new class implements SmsSender
         {
-            public function send(string $phone, string $message): void
+            public function send(string $phone, SmsMessage $message): void
             {
                 throw new RuntimeException('provider down');
             }

@@ -3,8 +3,8 @@
 namespace App\Services\Otp;
 
 use App\Models\OtpCode;
-use App\Services\Sms\LoginCodeMessage;
 use App\Services\Sms\MobileNumber;
+use App\Services\Sms\SmsMessage;
 use App\Services\Sms\SmsSender;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -59,7 +59,7 @@ final class OtpService
             ])->save();
 
             try {
-                $this->sms->send($phone, LoginCodeMessage::render($code));
+                $this->sms->send($phone, SmsMessage::loginCode($code));
             } catch (Throwable $e) {
                 $row->delete();
 

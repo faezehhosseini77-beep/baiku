@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Services\Orders\OrderPlacedSms;
 use App\Services\Orders\OrderStatusChanger;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -28,6 +29,7 @@ class PaymentService
     public function __construct(
         private readonly PaymentGateway $gateway,
         private readonly OrderStatusChanger $orders,
+        private readonly OrderPlacedSms $orderSms,
     ) {}
 
     /**
@@ -145,6 +147,7 @@ class PaymentService
             $locked->card_pan = $result->cardPan;
             $this->close($locked, PaymentStatus::Succeeded, verified: true);
             $this->orders->markPaid($order);
+            $this->orderSms->sendLater($order);
 
             return $locked;
         });

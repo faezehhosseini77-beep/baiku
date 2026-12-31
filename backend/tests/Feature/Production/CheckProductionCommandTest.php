@@ -3,7 +3,6 @@
 namespace Tests\Feature\Production;
 
 use App\Services\Payments\FakePaymentGateway;
-use App\Services\Sms\FakeSmsSender;
 use App\Support\Media\MediaDisks;
 use Closure;
 use Dotenv\Dotenv;
@@ -43,9 +42,9 @@ class CheckProductionCommandTest extends TestCase
             'logging.channels.daily.level' => 'warning',
             'filesystems.disks.'.MediaDisks::PUBLIC.'.root' => $this->dir.'/uploads',
             'filesystems.disks.'.MediaDisks::ORIGINALS.'.root' => $this->dir.'/originals',
-            // Stands in for the real SMS provider, which is not chosen yet (D2).
-            'sms.drivers.provider-stub' => FakeSmsSender::class,
-            'sms.driver' => 'provider-stub',
+            'sms.driver' => 'kavenegar',
+            'sms.kavenegar.api_key' => 'test-key',
+            'sms.kavenegar.templates' => ['login' => 'baikulogin', 'order' => 'baikuorder'],
             // Stands in for the real payment gateway, chosen after Enamad (stage 10, decision 7).
             'payment.drivers.gateway-stub' => FakePaymentGateway::class,
             'payment.driver' => 'gateway-stub',
@@ -97,6 +96,9 @@ class CheckProductionCommandTest extends TestCase
             'sms fake driver' => [fn () => config(['sms.driver' => 'fake']), 'فقط برای توسعه و تست'],
             'sms driver empty' => [fn () => config(['sms.driver' => '']), 'سرویس پیامک واقعی را تنظیم کنید'],
             'sms driver unknown' => [fn () => config(['sms.driver' => 'carrier-pigeon']), 'carrier-pigeon'],
+            'kavenegar without a key' => [fn () => config(['sms.kavenegar.api_key' => null]), 'KAVENEGAR_API_KEY خالی است'],
+            'kavenegar without a login template' => [fn () => config(['sms.kavenegar.templates.login' => '']), 'KAVENEGAR_LOGIN_TEMPLATE'],
+            'kavenegar order template with an underline' => [fn () => config(['sms.kavenegar.templates.order' => 'baiku_order']), 'KAVENEGAR_ORDER_TEMPLATE'],
             'payment sandbox driver' => [fn () => config(['payment.driver' => 'sandbox']), 'درگاه پرداخت (PAYMENT_DRIVER)'],
             'payment fake driver' => [fn () => config(['payment.driver' => 'fake']), 'پول واقعی نمی‌گیرد'],
             'payment driver empty' => [fn () => config(['payment.driver' => '']), 'درگاه پرداخت واقعی را تنظیم کنید'],
@@ -150,6 +152,7 @@ class CheckProductionCommandTest extends TestCase
         $this->assertSame('', $template['APP_KEY'], 'no key committed');
         $this->assertSame('', $template['DB_PASSWORD'], 'no password committed');
         $this->assertSame('', $template['SMS_DRIVER'], 'no development SMS driver in the production template');
+        $this->assertSame('', $template['KAVENEGAR_API_KEY'], 'no key committed');
     }
 
     public function test_the_template_placeholder_host_fails_until_it_is_replaced(): void

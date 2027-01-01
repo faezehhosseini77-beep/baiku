@@ -5,17 +5,9 @@
   و این فایل آن‌ها را پر می‌کند. اگر منو یا فوتر را بخواهید عوض کنید فقط همین‌جا را ویرایش کنید.
 */
 
+import { CATEGORIES } from "./categories.js"; // گزینه‌های منوی «دسته‌بندی محصولات»
 import { page, pageName } from "./links.js";
 import { ENAMAD_HTML, STORE } from "./store-info.js";
-
-// گزینه‌های منوی «دسته‌بندی محصولات» (هر کدام یک صفحه‌ی واقعی دارند)
-export const CATEGORIES = [
-  { label: "لاستیک", href: page("tires.html"), mark: "輪" },
-  { label: "روغن", href: page("oils.html"), mark: "油" },
-  { label: "قطعات یدکی موتور", href: page("parts.html"), mark: "部" },
-  { label: "اکسسوری", href: page("accessories.html"), mark: "装" },
-  { label: "سایر کالاها", href: page("others.html"), mark: "他" },
-];
 
 const current = pageName(location.pathname);
 const inCategory = ["tires.html", "oils.html", "parts.html", "accessories.html", "others.html", "product.html"].includes(current);
@@ -28,6 +20,26 @@ const logoImg = (cls) => `<img src="${logoUrl}" alt="BAIKU" width="640" height="
 
 const chevron = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
 
+const menuRow = "group flex items-center justify-between gap-x-3 w-full px-4 py-3 text-sm font-bold hover:bg-bk-red hover:text-white transition";
+const menuMark = (c) => `<span class="jp-text text-bk-red group-hover:text-white text-base" aria-hidden="true">${c.mark}</span>`;
+
+// یک دسته در منو. دسته‌ای که زیردسته دارد (روغن‌ها) به‌جای لینک یک زیرمنو باز می‌کند:
+// در دسکتاپ کنار منو، در موبایل زیر همان گزینه
+function menuItem(c) {
+  if (!c.children) return `<a href="${c.href}" class="${menuRow} border-b border-bk-line last:border-0"><span>${c.label}</span>${menuMark(c)}</a>`;
+  return `
+    <div class="relative border-b border-bk-line last:border-0" data-submenu>
+      <button type="button" data-submenu-toggle aria-expanded="false" aria-haspopup="true" class="${menuRow} cursor-pointer">
+        <span class="flex items-center gap-x-1.5">${c.label} <span class="lg:rotate-90">${chevron}</span></span>${menuMark(c)}
+      </button>
+      <div data-submenu-panel hidden class="dropdown-panel bg-bk-bg lg:bg-bk-surface border-t border-bk-line lg:absolute lg:-top-px lg:right-full lg:w-52 lg:border lg:border-t-2 lg:border-t-bk-red lg:shadow-xl">
+        ${[...c.children, { label: c.allLabel, href: c.href }]
+          .map((item) => `<a href="${item.href}" class="block ps-8 pe-4 lg:ps-4 py-3 text-sm font-bold border-b border-bk-line last:border-0 hover:bg-bk-red hover:text-white transition">${item.label}</a>`)
+          .join("")}
+      </div>
+    </div>`;
+}
+
 const dropdown = (extra = "") => `
   <div class="relative ${extra}" data-dropdown>
     <button type="button" data-dropdown-toggle aria-expanded="false" aria-haspopup="true"
@@ -35,10 +47,7 @@ const dropdown = (extra = "") => `
       دسته‌بندی محصولات ${chevron}
     </button>
     <div data-dropdown-panel hidden class="dropdown-panel lg:absolute lg:top-full lg:right-0 lg:mt-3 lg:w-64 z-40 bg-bk-surface lg:border lg:border-bk-line lg:border-t-2 lg:border-t-bk-red lg:shadow-xl">
-      ${CATEGORIES.map(
-        (c) => `<a href="${c.href}" class="group flex items-center justify-between gap-x-3 px-4 py-3 text-sm font-bold border-b border-bk-line last:border-0 hover:bg-bk-red hover:text-white transition">
-          <span>${c.label}</span><span class="jp-text text-bk-red group-hover:text-white text-base" aria-hidden="true">${c.mark}</span></a>`
-      ).join("")}
+      ${CATEGORIES.map(menuItem).join("")}
     </div>
   </div>`;
 
@@ -124,7 +133,7 @@ const footer = `
       <div class="lg:col-span-2">
         <div class="mb-4">${logoImg("h-16")}</div>
         <p class="text-sm text-bk-muted leading-7 max-w-md">
-          فروشگاه تخصصی لاستیک و روغن موتور موتورسیکلت با تمرکز بر اطلاعات فنی شفاف و انتخاب آگاهانه.
+          فروشگاه تخصصی لاستیک و روغن موتورسیکلت با تمرکز بر اطلاعات فنی شفاف و انتخاب آگاهانه.
         </p>
         ${ENAMAD_HTML.trim() ? `<div class="mt-5 inline-flex items-center justify-center bg-bk-white border border-bk-line p-2 min-w-28 min-h-28" data-enamad>${ENAMAD_HTML}</div>` : ""}
       </div>
@@ -178,7 +187,27 @@ footerEl.innerHTML = footer;
 /* ---------- منوی بازشونده‌ی دسته‌بندی (با کلیک) ---------- */
 const dropdowns = document.querySelectorAll("[data-dropdown]");
 
+// زیرمنوی روغن‌ها: با ماوس باز و بسته می‌شود؛ کلیک یا لمس آن را باز نگه می‌دارد و کلیک دوباره می‌بندد
+const submenus = [...document.querySelectorAll("[data-submenu]")].map((el) => {
+  const toggle = el.querySelector("[data-submenu-toggle]");
+  const panel = el.querySelector("[data-submenu-panel]");
+  let pinned = false;
+  const show = (open) => {
+    panel.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+  };
+  const pin = (open) => {
+    pinned = open;
+    show(open);
+  };
+  toggle.addEventListener("click", () => pin(!pinned));
+  el.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && show(true));
+  el.addEventListener("pointerleave", (e) => e.pointerType === "mouse" && show(pinned));
+  return { close: () => pin(false) };
+});
+
 function closeDropdowns(except) {
+  submenus.forEach((submenu) => submenu.close());
   dropdowns.forEach((d) => {
     if (d === except) return;
     d.querySelector("[data-dropdown-panel]").hidden = true;

@@ -154,7 +154,8 @@ test("a card without brand or variant still maps", () => {
   assert.equal(card.brand, null);
   assert.equal(card.variantId, null);
   assert.equal(card.maxOrderable, 0);
-  assert.equal(card.image, imageFor("tire"));
+  assert.equal(card.image, imageFor("accessory"));
+  assert.notEqual(imageFor("accessory"), imageFor("tire"));
 });
 
 /* ---------- product page ---------- */

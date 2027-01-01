@@ -17,9 +17,12 @@ return [
     // (*.html at the repo root) and public/robots.txt have it written in them.
     'url' => 'https://baikucyclet.com',
 
-    // Pages of the sitemap besides the products. parts.html, accessories.html and others.html join when
-    // they have products; until then they only say "coming soon".
+    // Pages of the sitemap besides the products.
     'sitemap' => ['/', '/tires.html', '/oils.html', '/guide.html', '/about.html', '/contact.html', '/terms.html', '/privacy.html'],
+
+    // Category pages that join the sitemap once they have a product; until then they only say
+    // "coming soon". Page => category kind.
+    'sitemap_categories' => ['/parts.html' => 'part', '/accessories.html' => 'accessory', '/others.html' => 'other'],
 
     'pages' => [
         '/' => 'index.html',

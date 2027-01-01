@@ -3,6 +3,7 @@
 namespace Tests\Feature\Site;
 
 use App\Models\Brand;
+use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -149,6 +150,12 @@ class SeoTest extends TestCase
         }
         $product->update(['is_active' => false]);
         $this->assertStringNotContainsString('kenda', $this->get('/sitemap.xml')->getContent());
+
+        $parts = Category::factory()->create(['slug' => 'parts', 'kind' => 'part']);
+        $part = Product::factory()->has(ProductVariant::factory(), 'variants')->create(['category_id' => $parts->id, 'slug' => 'brake']);
+        $this->assertStringContainsString('/parts.html</loc>', $this->get('/sitemap.xml')->getContent());
+        $part->update(['is_active' => false]);
+        $this->assertStringNotContainsString('/parts.html', $this->get('/sitemap.xml')->getContent());
     }
 
     public function test_private_pages_and_the_api_send_noindex(): void

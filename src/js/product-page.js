@@ -3,6 +3,7 @@ import "./common.js"; // منو، جستجو، سبد خرید و ورود
 import { bikes } from "../data/bikes.js"; // سازگاری تأییدشده هنوز محلی است
 import { fetchProduct, fetchProducts } from "./api.js";
 import { withDate } from "./api/mappers.js";
+import { CATEGORY_LABELS, CATEGORY_PAGES } from "./categories.js";
 import { page } from "./links.js";
 import { productCard, attachCardEvents, getSpec } from "./product-card.js";
 import { specTableHtml } from "./specs.js";
@@ -14,8 +15,6 @@ import { callButton, formatPrice, escapeHtml, stockBadge } from "./utils.js";
 const root = document.getElementById("product-root");
 const slug = slugFromUrl(location.search, location.pathname);
 
-const PAGE = { tire: page("tires.html"), oil: page("oils.html") };
-const CATEGORY_LABEL = { tire: "لاستیک موتورسیکلت", oil: "روغن‌ها" };
 /* ---------- «خرید قسطی»: فعلاً غیرفعال؛ وقتی شرایطش مشخص شد، disabled و «به‌زودی» برداشته شود ---------- */
 const INSTALLMENT_BUTTON = `
   <button type="button" disabled data-installment class="btn-outline h-12 px-5 text-sm w-full sm:w-auto opacity-60 pointer-events-none">
@@ -80,7 +79,7 @@ function start(product) {
           .join("")}</ul>
          <p class="text-xs text-bk-muted mt-3">این فهرست فقط از اطلاعات تأییدشده ساخته می‌شود. باز هم پیش از خرید با دفترچه‌ی موتور خود مطابقت دهید.</p>`
       : `<p class="text-sm leading-7 text-bk-muted">سازگاری این محصول با مدل‌های موتورسیکلت هنوز <b class="text-bk-fg">تأیید و ثبت نشده</b> است و ما چیزی را حدسی اعلام نمی‌کنیم.
-         پیش از خرید، ${p.category === "tire" ? "سایز" : "گرید و استاندارد"} را با دفترچه‌ی راهنمای موتور خود مطابقت دهید یا با پشتیبانی تماس بگیرید.</p>`;
+         پیش از خرید، ${{ tire: "سایز", oil: "گرید و استاندارد" }[p.category] ?? "مشخصات"} را با دفترچه‌ی راهنمای موتور خود مطابقت دهید یا با پشتیبانی تماس بگیرید.</p>`;
   }
 
   /* ---------- انتخاب تنوع (فقط وقتی بیش از یکی هست) ---------- */
@@ -186,7 +185,7 @@ function start(product) {
     <section class="border-b border-bk-line bg-bk-surface">
       <nav aria-label="مسیر صفحه" class="max-w-350 mx-auto px-4 sm:px-6 lg:px-8 py-4 text-xs text-bk-muted">
         <a href="${page("index.html")}" class="${link}">خانه</a><span class="mx-2">/</span>
-        ${PAGE[p.category] ? `<a href="${PAGE[p.category]}" class="${link}">${CATEGORY_LABEL[p.category]}</a><span class="mx-2">/</span>` : ""}
+        ${CATEGORY_PAGES[p.category] ? `<a href="${CATEGORY_PAGES[p.category]}" class="${link}">${CATEGORY_LABELS[p.category]}</a><span class="mx-2">/</span>` : ""}
         <span class="text-bk-fg">${escapeHtml(p.name)}</span>
       </nav>
     </section>
@@ -295,7 +294,7 @@ function start(product) {
   /* ---------- محصولات مرتبط: پرفروش‌های همین دسته (اگر نیامد، بخش پنهان می‌ماند) ---------- */
   const related = [];
   attachCardEvents($("related-grid"), related);
-  if (PAGE[p.category]) {
+  if (CATEGORY_PAGES[p.category]) {
     fetchProducts({ category: p.category, perPage: 5 })
       .then(({ items }) => {
         related.push(...items.filter((x) => x.id !== p.id).slice(0, 4));

@@ -23,8 +23,8 @@ class CategoryEndpointTest extends TestCase
     {
         $response = $this->getJson('/api/v1/categories')->assertOk();
 
-        $this->assertSame(['tires', 'oils', 'parts', 'accessories'], array_column($response->json('data'), 'slug'));
-        $this->assertSame(['tire', 'oil', 'part', 'accessory'], array_column($response->json('data'), 'kind'));
+        $this->assertSame(['tires', 'oils', 'parts', 'accessories', 'others'], array_column($response->json('data'), 'slug'));
+        $this->assertSame(['tire', 'oil', 'part', 'accessory', 'other'], array_column($response->json('data'), 'kind'));
 
         $response->assertJsonPath('data.0', [
             'id' => Category::query()->where('slug', 'tires')->value('id'),
@@ -35,6 +35,7 @@ class CategoryEndpointTest extends TestCase
             'sort_order' => 1,
             'children' => [],
         ]);
+        $this->assertSame(['engine-oils', 'gear-oils'], $response->json('data.1.children.*.slug'));
     }
 
     public function test_inactive_categories_and_children_of_inactive_parents_are_hidden(): void
@@ -50,7 +51,7 @@ class CategoryEndpointTest extends TestCase
 
         $data = $this->getJson('/api/v1/categories')->assertOk()->json('data');
 
-        $this->assertSame(['tires', 'oils', 'accessories'], array_column($data, 'slug'));
+        $this->assertSame(['tires', 'oils', 'accessories', 'others'], array_column($data, 'slug'));
         $this->assertSame(['offroad', 'street'], array_column($data[0]['children'], 'slug'));
         $this->assertSame(['tire', 'tire'], array_column($data[0]['children'], 'kind'));
         $this->assertArrayNotHasKey('children', $data[0]['children'][0]);

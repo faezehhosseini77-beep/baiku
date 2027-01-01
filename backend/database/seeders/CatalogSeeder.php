@@ -33,9 +33,18 @@ class CatalogSeeder extends Seeder
      */
     public const CATEGORIES = [
         'tires' => [CategoryKind::Tire, 'لاستیک', 1],
-        'oils' => [CategoryKind::Oil, 'روغن', 2],
+        'oils' => [CategoryKind::Oil, 'روغن‌ها', 2],
         'parts' => [CategoryKind::Part, 'قطعات یدکی موتور', 3],
         'accessories' => [CategoryKind::Accessory, 'اکسسوری', 4],
+        'others' => [CategoryKind::Other, 'سایر کالاها', 5],
+    ];
+
+    /**
+     * Subcategories of the oils: slug => [name, sort_order].
+     */
+    public const OIL_SUBCATEGORIES = [
+        'engine-oils' => ['روغن موتور', 1],
+        'gear-oils' => ['روغن گیربکس', 2],
     ];
 
     public function run(ProductWriter $products, CategoryService $categories, BrandService $brands): void
@@ -52,7 +61,7 @@ class CatalogSeeder extends Seeder
             }
 
             foreach ($oils as $item) {
-                $this->upsert($products, $this->oilPayload($item, $categoryIds['oils'], $brandIds));
+                $this->upsert($products, $this->oilPayload($item, $categoryIds['engine-oils'], $brandIds));
             }
         });
     }
@@ -125,6 +134,13 @@ class CatalogSeeder extends Seeder
         foreach (self::CATEGORIES as $slug => [$kind, $name, $sortOrder]) {
             $category = Category::query()->where('slug', $slug)->first()
                 ?? $categories->create(['slug' => $slug, 'name' => $name, 'kind' => $kind->value, 'sort_order' => $sortOrder]);
+
+            $ids[$slug] = $category->id;
+        }
+
+        foreach (self::OIL_SUBCATEGORIES as $slug => [$name, $sortOrder]) {
+            $category = Category::query()->where('slug', $slug)->first()
+                ?? $categories->create(['slug' => $slug, 'name' => $name, 'parent_id' => $ids['oils'], 'sort_order' => $sortOrder]);
 
             $ids[$slug] = $category->id;
         }

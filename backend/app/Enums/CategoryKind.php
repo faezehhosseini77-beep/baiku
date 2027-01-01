@@ -8,6 +8,7 @@ enum CategoryKind: string
     case Oil = 'oil';
     case Part = 'part';
     case Accessory = 'accessory';
+    case Other = 'other';
 
     public function label(): string
     {
@@ -16,6 +17,7 @@ enum CategoryKind: string
             self::Oil => 'روغن',
             self::Part => 'قطعات یدکی',
             self::Accessory => 'لوازم جانبی',
+            self::Other => 'سایر کالاها',
         };
     }
 }

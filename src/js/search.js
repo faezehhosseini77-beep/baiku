@@ -10,13 +10,13 @@
     5. Enter بدون انتخاب پیشنهاد، به صفحه‌ی دسته‌ای می‌رود که نتیجه‌ی بیشتری دارد
 */
 import { fetchProducts } from "./api.js";
+import { CATEGORY_LABELS as LABEL } from "./categories.js";
 import { productUrl } from "./links.js";
 import { formatPrice, escapeHtml } from "./utils.js";
 import { getSpec } from "./product-card.js";
 import { describeError } from "./ui/load-state.js";
 import { PAGE, SUGGEST_PER_PAGE, createSuggester, routeFor, searchable, summarize } from "./search-state.js";
 
-const LABEL = { tire: "لاستیک", oil: "روغن" };
 
 // مثال‌های ثابت وقتی هنوز چیزی تایپ نشده
 const EXAMPLES = [

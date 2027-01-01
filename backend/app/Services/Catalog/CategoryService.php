@@ -17,7 +17,7 @@ use Illuminate\Validation\ValidationException;
  * Rules (architecture B-4-7): a child takes its parent's kind (also enforced
  * by the composite foreign key), at most two levels, a category cannot be its
  * own parent, and the kind of a category that has products or children is
- * immutable. Renaming rebuilds the search text of the category's products.
+ * immutable. Renaming or moving rebuilds the search text of the category's products.
  */
 class CategoryService
 {
@@ -60,16 +60,18 @@ class CategoryService
             ]);
         }
 
-        $renamed = array_key_exists('name', $data) && $data['name'] !== $category->name;
+        // The search text has the category's name, and for oils whether it is a subcategory.
+        $searchChanged = (array_key_exists('name', $data) && $data['name'] !== $category->name)
+            || $category->isRoot() !== ($parent === null);
 
-        return DB::transaction(function () use ($category, $data, $parent, $kind, $renamed) {
+        return DB::transaction(function () use ($category, $data, $parent, $kind, $searchChanged) {
             $category->fill([
                 ...Arr::only($data, ['slug', 'name', 'sort_order', 'is_active']),
                 'parent_id' => $parent?->id,
                 'kind' => $kind,
             ])->save();
 
-            if ($renamed) {
+            if ($searchChanged) {
                 $this->searchText->rebuildWhere(fn (Builder $query) => $query->where('category_id', $category->id));
             }
 

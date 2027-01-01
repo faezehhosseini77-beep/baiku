@@ -1,10 +1,10 @@
 /*
-  listing.js — موتور مشترک صفحه‌های فهرست محصول (لاستیک و روغن)، متصل به API کاتالوگ
+  listing.js — موتور مشترک صفحه‌های فهرست محصول (همه‌ی دسته‌ها)، متصل به API کاتالوگ
 
   چطور کار می‌کند؟
     1) گروه‌های فیلتر و تعداد هر مقدار از GET /categories/{slug}/filters می‌آید
        (همان مقدارهایی که واقعاً در کاتالوگ هستند). صفحه فقط تعیین می‌کند کدام گروه‌ها
-       با چه ترتیبی نمایش داده شوند (tires-page.js / oils-page.js).
+       با چه ترتیبی نمایش داده شوند (tires-page.js / oils-page.js / category-page.js).
     2) فیلتر، جستجو و مرتب‌سازی در سرور انجام می‌شود (GET /products). هر تغییر:
        آدرس صفحه را به‌روز می‌کند → درخواست قبلی را لغو می‌کند → صفحه‌ی اول را می‌گیرد.
     3) «نمایش بیشتر» صفحه‌ی بعد را به انتهای فهرست اضافه می‌کند.
@@ -27,11 +27,13 @@ const TYPING_DELAY = 350;
 
 /*
   تنظیمات:
-    kind   : "tire" | "oil"
+    kind   : "tire" | "oil" | "part" | "accessory" | "other"
+    subcategory : slug زیردسته (مثلاً "engine-oils")؛ خالی = همه‌ی کالاهای دسته. در آدرس می‌ماند.
     groups : گروه‌های قابل نمایش به ترتیب صفحه: { key, ltr?, extra?: [مقدار ثابت با تعداد صفر] }
              عنوان گروه و عنوان هر مقدار از سرور می‌آید.
 */
-export function initListing({ kind, groups }) {
+export function initListing({ kind, groups, subcategory = null }) {
+  const category = subcategory ?? kind;
   const form = $("filters-form");
   const grid = $("results-grid");
   const searchInput = $("listing-search");
@@ -98,7 +100,7 @@ export function initListing({ kind, groups }) {
     </details>`;
 
   const filters = mountLoader($("filter-groups"), {
-    load: (signal) => fetchFilterOptions(kind, { signal }),
+    load: (signal) => fetchFilterOptions(category, { signal }),
     skeleton: () => skeletonLines(8),
     render(data) {
       options = data.groups;
@@ -122,7 +124,10 @@ export function initListing({ kind, groups }) {
   /* ---------- نتایج ---------- */
   function showCount(total) {
     $("results-count").textContent = total === null ? "" : `${formatPrice(total)} محصول`;
-    $("empty-state").classList.toggle("hidden", total !== 0);
+    // دسته‌ای که هنوز کالایی ندارد پیام خودش را دارد، نه «فیلترها را کمتر کنید»
+    const unfiltered = activeCount(state) === 0 && !state.query;
+    $("empty-state").classList.toggle("hidden", total !== 0 || unfiltered);
+    $("empty-category").classList.toggle("hidden", total !== 0 || !unfiltered);
     grid.classList.toggle("hidden", total === 0);
   }
 
@@ -133,11 +138,10 @@ export function initListing({ kind, groups }) {
   }
 
   const results = mountLoader(grid, {
-    load: (signal) => fetchProducts({ ...state, category: kind, page: 1, perPage: PER_PAGE }, { signal }),
+    load: (signal) => fetchProducts({ ...state, category, page: 1, perPage: PER_PAGE }, { signal }),
     skeleton() {
       showCount(null);
       grid.classList.remove("hidden");
-      $("empty-state").classList.add("hidden");
       more.innerHTML = "";
       return skeletonCards(6);
     },
@@ -153,7 +157,7 @@ export function initListing({ kind, groups }) {
   });
 
   const nextPage = mountLoader(more, {
-    load: (signal) => fetchProducts({ ...state, category: kind, page: page + 1, perPage: PER_PAGE }, { signal }),
+    load: (signal) => fetchProducts({ ...state, category, page: page + 1, perPage: PER_PAGE }, { signal }),
     skeleton: () => `<button type="button" disabled class="btn-outline h-11 px-8 text-sm opacity-60" aria-busy="true">در حال بارگذاری…</button>`,
     render(result) {
       items.push(...result.items);
@@ -200,7 +204,7 @@ export function initListing({ kind, groups }) {
   }
 
   function writeUrl(mode) {
-    const query = stateToUrl(state);
+    const query = [subcategory && `category=${subcategory}`, stateToUrl(state)].filter(Boolean).join("&");
     const url = `${location.pathname}${query ? `?${query}` : ""}`;
     if (url === `${location.pathname}${location.search}`) return;
     history[mode === "push" ? "pushState" : "replaceState"](null, "", url);

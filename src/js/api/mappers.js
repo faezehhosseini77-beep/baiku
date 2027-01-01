@@ -13,6 +13,8 @@
   این فایل به DOM و fetch وابسته نیست تا با node --test آزموده شود.
 */
 
+import { CATEGORY_SLUGS } from "../categories.js";
+
 /* ---------- نام فیلترها: کلید فرانت ↔ کلید filter[...] در API ---------- */
 export const FILTER_KEYS = {
   width: "width",
@@ -48,16 +50,17 @@ export const toApiSort = (sort) => SORTS[sort] ?? null;
 export const fromApiSort = (sort) => API_SORTS[sort] ?? null;
 
 /* ---------- نوع ↔ slug دسته ---------- */
-export const CATEGORY_SLUGS = { tire: "tires", oil: "oils", part: "parts", accessory: "accessories" };
-
 export const categorySlug = (kindOrSlug) => CATEGORY_SLUGS[kindOrSlug] ?? kindOrSlug;
 
 /* ---------- عکس ---------- */
 // عکس نمونه‌ی هر نوع، برای محصولی که هنوز عکس ندارد (و همه‌ی محصولات نمایشی).
-// آدرس‌ها ثابت نوشته شده‌اند تا Vite هر دو فایل را در build بشناسد
+// آدرس‌ها ثابت نوشته شده‌اند تا Vite فایل‌ها را در build بشناسد
 export const PLACEHOLDER_IMAGES = {
   tire: new URL("../../image/products/tire-placeholder.svg", import.meta.url).href,
   oil: new URL("../../image/products/oil-placeholder.svg", import.meta.url).href,
+  part: new URL("../../image/categories/parts.svg", import.meta.url).href,
+  accessory: new URL("../../image/categories/accessories.svg", import.meta.url).href,
+  other: new URL("../../image/categories/parts.svg", import.meta.url).href,
 };
 
 export const imageFor = (kind) => PLACEHOLDER_IMAGES[kind] ?? PLACEHOLDER_IMAGES.tire;

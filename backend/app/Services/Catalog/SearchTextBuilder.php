@@ -113,7 +113,8 @@ class SearchTextBuilder
             $product->category->name,
             match ($kind) {
                 CategoryKind::Tire => 'لاستیک',
-                CategoryKind::Oil => 'روغن موتور',
+                // A subcategory says which oil it is («روغن گیربکس»), so a gear oil is not found as an engine oil.
+                CategoryKind::Oil => $product->category->isRoot() ? 'روغن موتور' : 'روغن',
                 default => null,
             },
         ];

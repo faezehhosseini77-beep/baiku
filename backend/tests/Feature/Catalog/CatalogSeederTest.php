@@ -55,12 +55,12 @@ class CatalogSeederTest extends TestCase
         sort($brands);
 
         $this->assertSame($expectedBrands, $brands);
-        $this->assertSame(['tires', 'oils', 'parts', 'accessories'], Category::query()->orderBy('sort_order')->pluck('slug')->all());
+        $this->assertSame(['tires', 'oils', 'parts', 'accessories', 'others'], Category::query()->whereNull('parent_id')->orderBy('sort_order')->pluck('slug')->all());
         $this->assertSame(
-            [CategoryKind::Tire, CategoryKind::Oil, CategoryKind::Part, CategoryKind::Accessory],
-            Category::query()->orderBy('sort_order')->get()->pluck('kind')->all(),
+            [CategoryKind::Tire, CategoryKind::Oil, CategoryKind::Part, CategoryKind::Accessory, CategoryKind::Other],
+            Category::query()->whereNull('parent_id')->orderBy('sort_order')->get()->pluck('kind')->all(),
         );
-        $this->assertTrue(Category::query()->whereNotNull('parent_id')->doesntExist());
+        $this->assertSame(['روغن موتور', 'روغن گیربکس'], Category::query()->whereHas('parent', fn ($oils) => $oils->where('slug', 'oils'))->orderBy('sort_order')->pluck('name')->all());
     }
 
     public function test_every_tire_is_seeded_with_its_specs(): void

@@ -134,7 +134,7 @@ test("suggestions: matching sizes/grades from the results, kinds by count", () =
   const s = summarize(items, "۹۰/۹۰");
   assert.deepEqual(s.tech, [{ value: "90/90-17", category: "tire" }], "100/90-17 does not contain 90/90; duplicates once");
   assert.deepEqual(summarize(items, "90-17").tech.map((t) => t.value), ["90/90-17", "100/90-17"]);
-  assert.deepEqual(s.kinds, ["tire", "oil"], "parts have no listing page here");
+  assert.deepEqual(s.kinds, ["tire", "oil", "part"], "every kind has a listing page");
   assert.equal(s.products.length, 5);
   assert.equal(SUGGEST_PER_PAGE, 6);
 
@@ -145,6 +145,7 @@ test("suggestions: matching sizes/grades from the results, kinds by count", () =
 test("Enter goes to the listing with more results, or nowhere", () => {
   assert.equal(routeFor([oil("o", "10W-40"), tire("a", "1"), tire("b", "2")], " 17 "), "./tires.html?q=17");
   assert.equal(routeFor([oil("o", "10W-40")], "۱۰W"), `./oils.html?q=${encodeURIComponent("۱۰W")}`);
+  assert.equal(routeFor([{ id: "p", category: "part" }], "لنت"), `./parts.html?q=${encodeURIComponent("لنت")}`);
   assert.equal(routeFor([], "zz"), null);
 });
 

@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Site;
 
 use App\Http\Controllers\Controller;
+use App\Models\Category;
 use App\Models\Product;
 use App\Services\Site\ProductSeo;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 
@@ -20,6 +22,14 @@ class SitemapController extends Controller
     public function __invoke(): Response
     {
         $urls = array_map(fn (string $path) => self::entry(ProductSeo::url($path)), config('site.sitemap'));
+
+        $kinds = Category::query()
+            ->whereHas('products', fn (Builder $product) => $product->visible()->where('is_demo', false))
+            ->toBase()->distinct()->pluck('kind')->all();
+
+        foreach (array_keys(array_intersect(config('site.sitemap_categories'), $kinds)) as $path) {
+            $urls[] = self::entry(ProductSeo::url($path));
+        }
 
         $products = Product::query()->visible()
             ->where('is_demo', false)

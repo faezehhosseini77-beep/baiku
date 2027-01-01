@@ -279,7 +279,7 @@ class ProductQuery
         return match ($kind) {
             CategoryKind::Tire => ['activeVariants.tireSpec'],
             CategoryKind::Oil => ['oilSpec', 'activeVariants.oilVariantSpec'],
-            CategoryKind::Part, CategoryKind::Accessory => [],
+            CategoryKind::Part, CategoryKind::Accessory, CategoryKind::Other => [],
             null => ['oilSpec', 'activeVariants.tireSpec', 'activeVariants.oilVariantSpec'],
         };
     }

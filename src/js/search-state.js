@@ -7,13 +7,13 @@
   - Enter منتظر debounce نمی‌ماند (flush)
 */
 import { normalizeText, compactText } from "./utils.js";
-import { page } from "./links.js";
+import { CATEGORY_PAGES } from "./categories.js";
 
 export const MIN_CHARS = 2;
 export const DEBOUNCE_MS = 300;
 export const SUGGEST_PER_PAGE = 6;
 
-export const PAGE = { tire: page("tires.html"), oil: page("oils.html") };
+export const PAGE = CATEGORY_PAGES;
 
 // متن قابل جستجو یا null اگر هنوز کوتاه است
 export function searchable(raw) {
@@ -95,7 +95,7 @@ export function createSuggester({ fetch, onState, delay = DEBOUNCE_MS, timers = 
   خلاصه‌ی نتیجه‌ی API برای منوی پیشنهاد:
     products : کارت‌ها (حداکثر SUGGEST_PER_PAGE)
     tech     : سایز/گرید یکتا از همین نتیجه‌ها که با متن جستجو می‌خوانند (حداکثر ۴)
-    kinds    : دسته‌هایی که نتیجه دارند، به ترتیب تعداد (فقط لاستیک و روغن صفحه‌ی لیست دارند)
+    kinds    : دسته‌هایی که نتیجه دارند، به ترتیب تعداد
 */
 export function summarize(items, query) {
   const q = compactText(normalizeText(query ?? ""));

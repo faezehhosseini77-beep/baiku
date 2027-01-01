@@ -3,14 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="روغن موتور موتورسیکلت با فیلتر نوع موتور (2T و 4T)، گرید و استاندارد API و JASO؛ قیمت و موجودی هر روغن را ببینید و آنلاین از بایکو بخرید." />
-    <title>خرید روغن موتور موتورسیکلت، 2T و 4T | بایکو BAIKU</title>
+    <meta name="description" content="روغن موتور و روغن گیربکس موتورسیکلت با فیلتر نوع (2T و 4T)، گرید و استاندارد API و JASO؛ قیمت و موجودی هر روغن را ببینید و آنلاین از بایکو بخرید." />
+    <title>خرید روغن موتورسیکلت، موتور و گیربکس | بایکو BAIKU</title>
     <link rel="canonical" href="https://baikucyclet.com/oils.html" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="بایکو BAIKU" />
     <meta property="og:locale" content="fa_IR" />
-    <meta property="og:title" content="خرید روغن موتور موتورسیکلت، 2T و 4T | بایکو BAIKU" />
-    <meta property="og:description" content="روغن موتور موتورسیکلت با فیلتر نوع موتور (2T و 4T)، گرید و استاندارد API و JASO؛ قیمت و موجودی هر روغن را ببینید و آنلاین از بایکو بخرید." />
+    <meta property="og:title" content="خرید روغن موتورسیکلت، موتور و گیربکس | بایکو BAIKU" />
+    <meta property="og:description" content="روغن موتور و روغن گیربکس موتورسیکلت با فیلتر نوع (2T و 4T)، گرید و استاندارد API و JASO؛ قیمت و موجودی هر روغن را ببینید و آنلاین از بایکو بخرید." />
     <meta property="og:url" content="https://baikucyclet.com/oils.html" />
     <meta property="og:image" content="https://baikucyclet.com/og-image.jpg" />
     <meta property="og:image:width" content="1200" />
@@ -33,11 +33,11 @@
           <nav aria-label="مسیر صفحه" class="text-xs text-bk-muted mb-4">
             <a href="./index.html" class="hover:underline hover:decoration-bk-red hover:decoration-2 hover:underline-offset-4 transition">خانه</a>
             <span class="mx-2">/</span>
-            <span class="text-bk-fg">روغن موتور</span>
+            <span id="page-crumb" class="text-bk-fg">روغن‌ها</span>
           </nav>
           <div class="flex items-end justify-between gap-4">
             <div>
-              <h1 class="font-fa text-3xl sm:text-5xl">روغن موتور</h1>
+              <h1 id="page-title" class="font-fa text-3xl sm:text-5xl">روغن‌ها</h1>
               <p class="text-bk-muted text-sm sm:text-base leading-7 sm:leading-8 mt-3 max-w-2xl">بر اساس نوع (2T یا 4T)، گرید ویسکوزیته و استانداردها فیلتر کنید. گریدها و استانداردهای مختلف با هم قابل جایگزینی نیستند؛ مشخصات دفترچه‌ی موتور را ملاک بگیرید.</p>
             </div>
             <span class="jp-text text-6xl sm:text-8xl text-bk-red/25 leading-none select-none" aria-hidden="true">油</span>
@@ -82,6 +82,12 @@
             <p id="results-count" class="text-xs text-bk-muted mb-4" aria-live="polite"></p>
 
             <div id="results-grid" class="grid grid-cols-1 min-[420px]:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4 lg:gap-6"></div>
+
+            <!-- دسته‌ای که هنوز هیچ کالایی ندارد -->
+            <div id="empty-category" class="hidden bk-card border-t-2 border-t-bk-red p-8 text-center">
+              <p class="font-bold mb-3">محصولات این دسته به‌زودی اضافه می‌شود</p>
+              <p class="text-sm text-bk-muted leading-7 max-w-lg mx-auto">فعلاً کالایی در این دسته ثبت نشده است. برای استعلام موجودی با ما تماس بگیرید.</p>
+            </div>
 
             <!-- پیام وقتی نتیجه‌ای نیست -->
             <div id="empty-state" class="hidden bk-card p-8 text-center">
